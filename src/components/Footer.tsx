@@ -1,14 +1,16 @@
+import { Calendar } from 'lucide-react';
 import { CLINIC_INFO, type PageRoute } from '../data/clinic';
+import { VISION_CLOSING, VISION_POSITIONING } from '../data/vision';
 import { DoctorEmblem } from './DoctorEmblem';
 
 interface FooterProps {
-  onNavigate: (page: PageRoute) => void;
+  onNavigate: (page: PageRoute, options?: { reason?: string; scrollToForm?: boolean }) => void;
 }
 
 export function Footer({ onNavigate }: FooterProps) {
   return (
     <footer className="bg-surface-container-low border-t border-outline-variant">
-      <div className="max-w-6xl mx-auto pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] md:px-page-margin pt-gutter-lg md:pt-gutter-xl pb-[calc(1.5rem+env(safe-area-inset-bottom))] md:pb-[calc(2rem+env(safe-area-inset-bottom))] grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-gutter-lg md:gap-gutter-xl">
+      <div className="max-w-6xl mx-auto pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] md:px-page-margin py-gutter-lg md:py-gutter-xl grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-gutter-lg md:gap-gutter-xl">
         <div className="flex flex-col gap-gutter-xs sm:gap-gutter-sm sm:col-span-2 md:col-span-1">
           {/* Clinic Signboard Card with Official Teal-Matched Hospital Emblem */}
           <div
@@ -84,6 +86,13 @@ export function Footer({ onNavigate }: FooterProps) {
           </button>
           <button
             type="button"
+            onClick={() => onNavigate('vision')}
+            className="py-1 font-body text-body-sm text-on-surface-variant hover:text-primary cursor-pointer"
+          >
+            Vision &amp; Philosophy
+          </button>
+          <button
+            type="button"
             onClick={() => onNavigate('shoutout')}
             className="py-1 font-body text-body-sm text-on-surface-variant hover:text-primary cursor-pointer"
           >
@@ -96,6 +105,34 @@ export function Footer({ onNavigate }: FooterProps) {
           >
             Book an Appointment
           </button>
+        </div>
+      </div>
+
+      {/* Bottom Closing Commitment Band */}
+      <div className="bg-primary-container text-on-primary-container border-t border-primary/30">
+        <div className="max-w-6xl mx-auto pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] md:px-page-margin pt-gutter-md md:pt-5 pb-[calc(1rem+env(safe-area-inset-bottom))] md:pb-[calc(1.25rem+env(safe-area-inset-bottom))] flex flex-col lg:flex-row lg:items-center justify-between gap-gutter-md">
+          <div className="flex flex-col gap-1 max-w-2xl">
+            <p className="font-label text-label-sm text-secondary-container tracking-wide">
+              {VISION_POSITIONING.tagline}
+            </p>
+            <p className="font-headline text-[15px] md:text-title-md font-semibold text-on-primary-container text-balance leading-snug">
+              {VISION_CLOSING.statement}
+            </p>
+            <p className="font-body text-xs md:text-body-sm italic text-on-primary-container/85">
+              {VISION_CLOSING.signature}
+            </p>
+          </div>
+
+          <div className="shrink-0">
+            <button
+              type="button"
+              onClick={() => onNavigate('booking', { scrollToForm: true })}
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-surface-container-lowest text-primary hover:bg-surface-variant transition-colors duration-state-change font-label text-label-md cursor-pointer whitespace-nowrap"
+            >
+              <Calendar className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Book an appointment</span>
+            </button>
+          </div>
         </div>
       </div>
     </footer>

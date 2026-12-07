@@ -233,6 +233,7 @@ export function Header({ currentPage, onNavigate, savedCount }: HeaderProps) {
                   ['home', 'Home'],
                   ['treatments', 'Treatments & Services'],
                   ['awards', 'Awards & Certifications'],
+                  ['vision', 'Vision & Philosophy'],
                   ['shoutout', 'Patient ShoutOuts'],
                   ['booking', 'Book an Appointment'],
                 ] as const).map(([page, label]) => (
@@ -325,6 +326,18 @@ export function Header({ currentPage, onNavigate, savedCount }: HeaderProps) {
                 }`}
               >
                 Awards &amp; Certifications
+              </button>
+              <button
+                type="button"
+                onClick={() => handleNavClick('vision')}
+                aria-current={currentPage === 'vision' ? 'page' : undefined}
+                className={`font-label text-label-md whitespace-nowrap shrink-0 cursor-pointer transition-colors duration-state-change py-1 ${
+                  currentPage === 'vision'
+                    ? 'text-primary border-b-2 border-primary'
+                    : 'text-on-surface-variant hover:text-primary'
+                }`}
+              >
+                Vision &amp; Philosophy
               </button>
               <button
                 type="button"

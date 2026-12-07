@@ -14,6 +14,7 @@ import { BookingPage } from './pages/BookingPage';
 import { HomePage } from './pages/HomePage';
 import { ShoutOutPage } from './pages/ShoutOutPage';
 import { TreatmentsPage } from './pages/TreatmentsPage';
+import { VisionPage } from './pages/VisionPage';
 
 const SHOUTOUTS_STORAGE_KEY = 'krishna_dental_shoutouts_v2';
 const APPRECIATED_STORAGE_KEY = 'krishna_dental_shoutout_likes_v2';
@@ -24,6 +25,7 @@ function readInitialRoute(): PageRoute {
   if (
     hash === 'treatments' ||
     hash === 'awards' ||
+    hash === 'vision' ||
     hash === 'shoutout' ||
     hash === 'booking' ||
     hash === 'home'
@@ -106,6 +108,7 @@ export default function App() {
       home: 'Krishna Dental Clinic — Chilakaluripet, Palnadu',
       treatments: 'Treatments & Services — Krishna Dental Clinic',
       awards: 'Awards & Certifications — Krishna Dental Clinic',
+      vision: 'Vision & Clinical Philosophy — Krishna Dental Clinic',
       shoutout: 'Patient ShoutOuts — Krishna Dental Clinic',
       booking: 'Book an Appointment — Krishna Dental Clinic',
     };
@@ -255,6 +258,7 @@ export default function App() {
         )}
         {currentPage === 'treatments' && <TreatmentsPage onNavigate={handleNavigate} />}
         {currentPage === 'awards' && <AwardsPage onNavigate={handleNavigate} />}
+        {currentPage === 'vision' && <VisionPage onNavigate={handleNavigate} />}
         {currentPage === 'shoutout' && (
           <ShoutOutPage
             shoutouts={shoutouts}
@@ -275,7 +279,7 @@ export default function App() {
         )}
       </main>
 
-      <Footer onNavigate={(page) => handleNavigate(page)} />
+      <Footer onNavigate={handleNavigate} />
     </div>
   );
 

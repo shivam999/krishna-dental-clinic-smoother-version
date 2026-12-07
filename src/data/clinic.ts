@@ -9,7 +9,7 @@ import occlusionEverydayDentistry from '../assets/certificates/occlusion-everyda
 import idaLifeMembership from '../assets/certificates/ida-life-membership.jpg';
 import modernEndodontics from '../assets/certificates/modern-endodontics.jpg';
 
-export type PageRoute = 'home' | 'treatments' | 'awards' | 'shoutout' | 'booking';
+export type PageRoute = 'home' | 'treatments' | 'awards' | 'vision' | 'shoutout' | 'booking';
 
 export type AwardCategory = 'all' | 'clinical' | 'community' | 'accreditation';
 

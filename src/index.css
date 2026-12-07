@@ -387,3 +387,126 @@
   }
 }
 
+.vision-reveal {
+  animation: page-enter 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@property --pillar-aura-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes pillar-aura-spin {
+  to {
+    --pillar-aura-angle: 360deg;
+  }
+}
+
+.vision-pillar-aura {
+  position: relative;
+  isolation: isolate;
+  cursor: pointer;
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 240ms ease,
+    background-color 240ms ease,
+    border-color 240ms ease;
+}
+
+.vision-pillar-aura::before,
+.vision-pillar-aura::after {
+  content: "";
+  position: absolute;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 240ms ease;
+  background: conic-gradient(
+    from var(--pillar-aura-angle),
+    transparent 0deg,
+    rgba(140, 240, 234, 0.55) 45deg,
+    rgba(255, 242, 223, 0.95) 95deg,
+    #ffffff 120deg,
+    rgba(140, 240, 234, 0.6) 155deg,
+    transparent 200deg,
+    rgba(114, 230, 223, 0.45) 265deg,
+    rgba(224, 255, 253, 0.85) 305deg,
+    transparent 350deg
+  );
+  animation: pillar-aura-spin 3.2s linear infinite;
+}
+
+.vision-pillar-aura::before {
+  inset: -4px;
+  z-index: -1;
+  filter: blur(12px);
+}
+
+.vision-pillar-aura::after {
+  inset: -1.5px;
+  z-index: 1;
+  padding: 2px;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+.vision-pillar-aura:hover,
+.vision-pillar-aura:focus-visible {
+  transform: translateY(-6px) scale(1.035);
+  z-index: 10;
+  background-color: color-mix(in srgb, var(--color-primary) 92%, #13a2a8 8%);
+  border-color: rgba(255, 242, 223, 0.55);
+  box-shadow:
+    0 18px 34px -8px rgba(3, 34, 37, 0.55),
+    0 0 22px rgba(140, 240, 234, 0.35),
+    0 0 8px rgba(255, 242, 223, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  outline: none;
+}
+
+.vision-pillar-aura:hover::before,
+.vision-pillar-aura:focus-visible::before {
+  opacity: 0.78;
+}
+
+.vision-pillar-aura:hover::after,
+.vision-pillar-aura:focus-visible::after {
+  opacity: 1;
+}
+
+.vision-pillar-aura:active {
+  transform: translateY(-2px) scale(0.99);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .doctor-aura-flow {
+    opacity: 0.45;
+  }
+  .vision-reveal {
+    animation: none !important;
+  }
+  .vision-pillar-aura,
+  .vision-pillar-aura::before,
+  .vision-pillar-aura::after {
+    transition: none !important;
+    animation: none !important;
+  }
+  .vision-pillar-aura:hover,
+  .vision-pillar-aura:focus-visible,
+  .vision-pillar-aura:active {
+    transform: none !important;
+  }
+}
+
+
+
+
+
+
