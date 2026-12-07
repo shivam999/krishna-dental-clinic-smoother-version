@@ -260,6 +260,22 @@ export function Header({ currentPage, onNavigate, savedCount }: HeaderProps) {
                 <span className="font-body text-body-sm text-on-surface-variant">
                   {CLINIC_INFO.address}
                 </span>
+                <div className="flex flex-wrap items-center gap-x-gutter-md gap-y-0.5 pt-0.5">
+                  <a
+                    href={CLINIC_INFO.phoneHref}
+                    className="inline-flex items-center gap-1 font-mono text-label-md text-primary hover:underline tabular-nums"
+                  >
+                    <Phone className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>{CLINIC_INFO.phoneDisplay}</span>
+                  </a>
+                  <a
+                    href={CLINIC_INFO.alternatePhoneHref}
+                    className="inline-flex items-center gap-1 font-mono text-label-md text-primary hover:underline tabular-nums"
+                  >
+                    <Phone className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>Alt: {CLINIC_INFO.alternatePhoneDisplay}</span>
+                  </a>
+                </div>
               </div>
               <div className="flex flex-wrap items-center gap-gutter-sm">
                 <a

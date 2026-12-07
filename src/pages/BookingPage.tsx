@@ -1953,13 +1953,22 @@ export function BookingPage({
               Call the clinic desk directly for same-day urgent pain relief during morning or
               evening hours.
             </p>
-            <a
-              href={CLINIC_INFO.phoneHref}
-              className="inline-flex items-center gap-gutter-xs font-mono text-mono-md text-on-secondary-container underline tabular-nums"
-            >
-              <Phone className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>{CLINIC_INFO.phoneDisplay}</span>
-            </a>
+            <div className="flex flex-wrap items-center gap-x-gutter-md gap-y-1">
+              <a
+                href={CLINIC_INFO.phoneHref}
+                className="inline-flex items-center gap-gutter-xs font-mono text-mono-md text-on-secondary-container underline tabular-nums"
+              >
+                <Phone className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{CLINIC_INFO.phoneDisplay}</span>
+              </a>
+              <a
+                href={CLINIC_INFO.alternatePhoneHref}
+                className="inline-flex items-center gap-gutter-xs font-mono text-mono-md text-on-secondary-container underline tabular-nums"
+              >
+                <Phone className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Alt: {CLINIC_INFO.alternatePhoneDisplay}</span>
+              </a>
+            </div>
           </div>
 
           {savedBookings.length > 0 && (

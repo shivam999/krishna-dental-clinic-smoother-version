@@ -364,13 +364,22 @@ function ClinicMarkerWithInfoWindow({
             <span className="font-mono text-label-md text-on-surface tabular-nums">
               Mon–Sat: {CLINIC_INFO.hoursWeekday}
             </span>
-            <a
-              href={CLINIC_INFO.phoneHref}
-              className="inline-flex items-center gap-1 font-mono text-label-md text-primary underline tabular-nums pt-0.5"
-            >
-              <Phone className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{CLINIC_INFO.phoneDisplay}</span>
-            </a>
+            <div className="flex flex-col gap-0.5 pt-0.5">
+              <a
+                href={CLINIC_INFO.phoneHref}
+                className="inline-flex items-center gap-1 font-mono text-label-md text-primary underline tabular-nums"
+              >
+                <Phone className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{CLINIC_INFO.phoneDisplay}</span>
+              </a>
+              <a
+                href={CLINIC_INFO.alternatePhoneHref}
+                className="inline-flex items-center gap-1 font-mono text-label-md text-primary underline tabular-nums"
+              >
+                <Phone className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Alt: {CLINIC_INFO.alternatePhoneDisplay}</span>
+              </a>
+            </div>
           </div>
         </InfoWindow>
       )}

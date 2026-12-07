@@ -35,7 +35,7 @@ export function Footer({ onNavigate }: FooterProps) {
                   Lead General Dentist and Bio Clear Specialist
                 </span>
                 <span className="font-mono text-[11px] font-medium text-primary tabular-nums pt-0.5">
-                  {CLINIC_INFO.locationShort} · {CLINIC_INFO.phoneDisplay}
+                  {CLINIC_INFO.locationShort} · {CLINIC_INFO.phoneDisplay} / {CLINIC_INFO.alternatePhoneDisplay}
                 </span>
               </div>
             </div>
@@ -52,13 +52,27 @@ export function Footer({ onNavigate }: FooterProps) {
         </div>
 
         <div className="flex flex-col gap-gutter-xs">
-          <span className="font-title text-title-md text-on-surface">Clinic Hours</span>
+          <span className="font-title text-title-md text-on-surface">Clinic Hours &amp; Phone</span>
           <span className="font-mono text-body-sm text-on-surface-variant tabular-nums">
             Mon – Sat: {CLINIC_INFO.hoursWeekday}
           </span>
           <span className="font-mono text-body-sm text-on-surface-variant tabular-nums">
             Sun: {CLINIC_INFO.hoursSunday}
           </span>
+          <div className="pt-gutter-xs flex flex-col gap-0.5">
+            <a
+              href={CLINIC_INFO.phoneHref}
+              className="font-mono text-body-sm text-primary hover:underline tabular-nums w-fit"
+            >
+              Phone: {CLINIC_INFO.phoneDisplay}
+            </a>
+            <a
+              href={CLINIC_INFO.alternatePhoneHref}
+              className="font-mono text-body-sm text-primary hover:underline tabular-nums w-fit"
+            >
+              Alt: {CLINIC_INFO.alternatePhoneDisplay}
+            </a>
+          </div>
         </div>
 
         <div className="flex flex-col gap-0.5 items-start">

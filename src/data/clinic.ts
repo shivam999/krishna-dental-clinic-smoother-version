@@ -8,6 +8,7 @@ import indirectBondedRestorations from '../assets/certificates/indirect-bonded-r
 import occlusionEverydayDentistry from '../assets/certificates/occlusion-everyday-dentistry.jpg';
 import idaLifeMembership from '../assets/certificates/ida-life-membership.jpg';
 import modernEndodontics from '../assets/certificates/modern-endodontics.jpg';
+import visionTrustedCarePoster from '../assets/images/vision_trusted_care_1796659615150.jpg';
 
 export type PageRoute = 'home' | 'treatments' | 'awards' | 'vision' | 'shoutout' | 'booking';
 
@@ -133,6 +134,7 @@ export const CLINIC_IMAGES = {
   doctorReadyToServe: '/src/assets/images/dr_sarvan_pockets_ready_1796560571087.jpg',
   consultationPhoto:
     '/src/assets/images/clinic_reception_entrance_1796639387319.jpg',
+  visionPoster: visionTrustedCarePoster,
   signboardBanner: krishnaDentalLogo,
 } as const;
 
@@ -152,6 +154,8 @@ export const CLINIC_INFO = {
     'Opposite Sri Venkateswara Arya Vysya Kalyana Mandapam, Chilakaluripet, Andhra Pradesh 522616',
   phoneDisplay: '099486 04141',
   phoneHref: 'tel:+919948604141',
+  alternatePhoneDisplay: '93939 88929',
+  alternatePhoneHref: 'tel:+919393988929',
   whatsappHref:
     'https://wa.me/919948604141?text=Hello%20Krishna%20Dental%20Clinic%2C%20I%20would%20like%20to%20book%20an%20appointment.',
   hoursWeekday: '9:00 AM – 8:00 PM',

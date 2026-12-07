@@ -28,7 +28,11 @@ export function downloadAppointmentPdf(booking: BookingRequest): void {
   doc.text(`${CLINIC_INFO.doctorFull}  |  ${pdfDoctorRole}`, margin, 26);
 
   doc.setFontSize(9.5);
-  doc.text(`${CLINIC_INFO.locationRegion}  |  Phone: ${CLINIC_INFO.phoneDisplay}`, margin, 34);
+  doc.text(
+    `${CLINIC_INFO.locationRegion}  |  Phone: ${CLINIC_INFO.phoneDisplay} / ${CLINIC_INFO.alternatePhoneDisplay}`,
+    margin,
+    34,
+  );
 
   // Title & Reference Row
   let y = 56;

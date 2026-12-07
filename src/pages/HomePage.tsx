@@ -370,6 +370,14 @@ export function HomePage({ onNavigate, savedBookings, onSubmitBooking }: HomePag
                   <Phone className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>{CLINIC_INFO.phoneDisplay}</span>
                 </a>
+                <a
+                  href={CLINIC_INFO.alternatePhoneHref}
+                  aria-label={`Alternate phone ${CLINIC_INFO.alternatePhoneDisplay}`}
+                  className="inline-flex items-center justify-center gap-gutter-xs px-gutter-lg py-3 rounded-full border border-outline-variant bg-surface-container-lowest font-mono text-mono-md text-primary hover:border-primary tabular-nums transition-colors duration-state-change whitespace-nowrap"
+                >
+                  <Phone className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Alt: {CLINIC_INFO.alternatePhoneDisplay}</span>
+                </a>
               </div>
             </div>
 
