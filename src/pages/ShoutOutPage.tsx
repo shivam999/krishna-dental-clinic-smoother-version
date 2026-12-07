@@ -9,6 +9,7 @@ import {
 } from '../data/clinic';
 import { ClinicImage } from '../components/ClinicImage';
 import { DoctorEmblem } from '../components/DoctorEmblem';
+import { UpwardSelect } from '../components/UpwardSelect';
 
 interface ShoutOutPageProps {
   shoutouts: ShoutOutItem[];
@@ -129,7 +130,7 @@ export function ShoutOutPage({
                 Read what families and neighbors say about their visits with{' '}
                 <span className="inline-flex items-center gap-1 align-middle font-medium">
                   <DoctorEmblem variant="dark" className="w-6 h-6 shrink-0" />
-                  <span>{CLINIC_INFO.doctorFull}</span>
+                  <span>{CLINIC_INFO.doctorFull.replace('Vemula,', 'Vemula.')}</span>
                 </span>
                 , or leave a shoutout after your appointment.
               </p>
@@ -338,20 +339,24 @@ export function ShoutOutPage({
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
-              <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-on-surface">Treatment received</span>
-                <select
-                  value={treatmentIndex}
-                  onChange={(e) => setTreatmentIndex(Number(e.target.value))}
-                  className="ios-select w-full rounded-2xl border border-outline bg-surface-container-lowest px-gutter-md py-2.5 font-body text-body-md text-on-surface focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary cursor-pointer"
+              <div className="flex flex-col gap-gutter-xs">
+                <label
+                  htmlFor="shoutout-treatment"
+                  className="self-start font-label text-label-md text-on-surface"
                 >
-                  {TREATMENT_OPTIONS.map((opt, idx) => (
-                    <option key={opt.label} value={idx}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  Treatment received
+                </label>
+                <UpwardSelect
+                  id="shoutout-treatment"
+                  ariaLabel="Select treatment received"
+                  value={String(treatmentIndex)}
+                  options={TREATMENT_OPTIONS.map((opt, idx) => ({
+                    value: String(idx),
+                    label: opt.label,
+                  }))}
+                  onChange={(val) => setTreatmentIndex(Number(val))}
+                />
+              </div>
 
               <div className="flex flex-col gap-gutter-xs">
                 <span className="font-label text-label-md text-on-surface">Experience rating</span>

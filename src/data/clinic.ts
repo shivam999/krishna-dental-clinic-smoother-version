@@ -63,6 +63,8 @@ export interface TimeSlotOption {
 export interface BookingRequest {
   id: string;
   patientName: string;
+  patientAge?: string;
+  patientGender?: string;
   patientPhone: string;
   patientCity?: string;
   patientState?: string;
@@ -72,6 +74,13 @@ export interface BookingRequest {
   notes: string;
   createdAt: string;
 }
+
+export const PATIENT_GENDERS: readonly string[] = [
+  'Male',
+  'Female',
+  'Other',
+  'Prefer not to say',
+];
 
 export const INDIAN_STATES: readonly string[] = [
   'Andhra Pradesh',
@@ -123,7 +132,7 @@ export const CLINIC_IMAGES = {
   doctorSculptingLab: '/src/assets/images/dr_sarvan_sculpting_lab_1796560149650.jpg',
   doctorReadyToServe: '/src/assets/images/dr_sarvan_pockets_ready_1796560571087.jpg',
   consultationPhoto:
-    'https://lh3.googleusercontent.com/aida/ALJJyrDYrlkVpIcmdnXjQrtjIE-Grm2442mAa-mkx4Q7Hd4X4WTqwXbLcKRqJZyKI9lfnk2paG-e-inH_gnRwMQuYonsw6Xpt_CFDbO5aGFER-ot7n8fmvuQSofNOYV-n4Sb4f5S2Q_5ePLYMjmWH8iE-T1qkJVBAB4YzjK6tqymo0N10fKkqi9m-4vpUp_XwU2g149ZXf3G54E7yLRCYm9Ymyy8fUTOYfsqI3JMYg6GgW6HtaSm08t26hpvX31b2IdUrkY7EpM',
+    '/src/assets/images/clinic_reception_entrance_1796639387319.jpg',
   signboardBanner: krishnaDentalLogo,
 } as const;
 
@@ -143,8 +152,11 @@ export const CLINIC_INFO = {
     'Opposite Sri Venkateswara Arya Vysya Kalyana Mandapam, Chilakaluripet, Andhra Pradesh 522616',
   phoneDisplay: '099486 04141',
   phoneHref: 'tel:+919948604141',
+  whatsappHref:
+    'https://wa.me/919948604141?text=Hello%20Krishna%20Dental%20Clinic%2C%20I%20would%20like%20to%20book%20an%20appointment.',
   hoursWeekday: '9:00 AM – 8:00 PM',
   hoursSunday: '10:30 AM – 3:00 PM',
+  consultationFee: '₹300',
   mapsUrl:
     'https://maps.google.com/?q=Opposite+Sri+Venkateswara+Arya+Vysya+Kalyana+Mandapam+Chilakaluripet+522616',
 } as const;

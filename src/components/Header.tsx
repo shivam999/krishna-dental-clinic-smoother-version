@@ -22,7 +22,7 @@ export function Header({ currentPage, onNavigate, savedCount }: HeaderProps) {
   useEffect(() => {
     const timer = window.setInterval(() => {
       setNow(new Date());
-    }, 60_000);
+    }, 1_000);
     return () => window.clearInterval(timer);
   }, []);
 
@@ -290,8 +290,8 @@ export function Header({ currentPage, onNavigate, savedCount }: HeaderProps) {
           aria-label="Primary navigation"
           className="hidden md:block bg-surface-container-low border-t border-outline-variant"
         >
-          <div className="max-w-6xl mx-auto pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] md:px-page-margin py-1.5 md:py-gutter-sm flex flex-col md:flex-row md:items-center md:justify-between gap-1.5 md:gap-gutter-md">
-            <div className="flex items-center justify-start gap-gutter-md sm:gap-gutter-lg overflow-x-auto overscroll-x-contain [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="max-w-6xl mx-auto pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] md:px-page-margin py-1.5 md:py-gutter-sm flex flex-wrap items-center justify-between gap-x-gutter-md gap-y-1.5">
+            <div className="flex flex-wrap items-center justify-start gap-x-gutter-md lg:gap-x-gutter-lg gap-y-1">
               <button
                 type="button"
                 onClick={() => handleNavClick('home')}
@@ -348,15 +348,14 @@ export function Header({ currentPage, onNavigate, savedCount }: HeaderProps) {
                     : 'text-on-surface-variant hover:text-primary'
                 }`}
               >
-                <span className="sm:hidden">Book Visit</span>
-                <span className="hidden sm:inline">Book Appointment</span>
+                Book Appointment
               </button>
             </div>
 
             <time
               dateTime={now.toISOString()}
               aria-label="Current date and time"
-              className="inline-flex items-center gap-1.5 font-mono text-label-md text-on-surface-variant tabular-nums whitespace-nowrap shrink-0 self-start md:self-auto"
+              className="inline-flex items-center gap-1.5 font-mono text-label-md text-on-surface-variant tabular-nums whitespace-nowrap shrink-0"
             >
               <Clock className="w-3.5 h-3.5 text-primary shrink-0" aria-hidden="true" />
               <span>{formattedDate}</span>

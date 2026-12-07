@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AlertCircle,
   Calendar,
@@ -8,24 +9,31 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Coffee,
   Download,
+  Lock,
   MapPin,
   Phone,
   X,
 } from 'lucide-react';
 import {
+  CLINIC_IMAGES,
   CLINIC_INFO,
   INDIAN_STATES,
   OTHER_VISIT_REASON,
+  PATIENT_GENDERS,
   VISIT_REASONS,
   type BookingRequest,
 } from '../data/clinic';
 import { downloadAppointmentPdf } from '../utils/appointmentPdf';
 import { DoctorEmblem } from './DoctorEmblem';
+import { UpwardPopover } from './UpwardPopover';
+import { UpwardSelect } from './UpwardSelect';
 
 interface QuickBookingModalProps {
   isOpen: boolean;
   onClose: () => void;
+  savedBookings: BookingRequest[];
   onSubmitBooking: (booking: Omit<BookingRequest, 'id' | 'createdAt'>) => BookingRequest;
 }
 
@@ -57,89 +65,97 @@ function isDateSunday(dateStr: string): boolean {
   return new Date(y, m - 1, d).getDay() === 0;
 }
 
-function getClinicHourBounds(dateStr: string): { minMinutes: number; maxMinutes: number } {
-  if (isDateSunday(dateStr)) {
-    return { minMinutes: 10 * 60 + 30, maxMinutes: 15 * 60 };
-  }
-  return { minMinutes: 9 * 60, maxMinutes: 20 * 60 };
+interface SessionSlot {
+  id: string;
+  startMinutes: number;
+  endMinutes: number;
+  startLabel: string;
+  endLabel: string;
+  rangeLabel: string;
 }
 
-function validatePartialTimeInput(raw: string): { allowed: boolean; error?: string } {
-  if (!raw) return { allowed: true };
-  if (!/^[\d:\s]*$/.test(raw)) {
-    return { allowed: false, error: 'Use numbers and : only (HH : MM).' };
-  }
-  if ((raw.match(/:/g) || []).length > 1) {
-    return { allowed: false };
-  }
-
-  const parts = raw.split(':');
-  const hourDigits = (parts[0] || '').replace(/\s/g, '');
-
-  if (parts.length === 1) {
-    if (hourDigits.length > 4) return { allowed: false };
-    if (hourDigits.length >= 2) {
-      const h = Number(hourDigits.slice(0, 2));
-      if (h > 23) {
-        return { allowed: false, error: 'Hours must be between 01 and 12 (or 00–23).' };
-      }
-    }
-    if (hourDigits.length === 3 && Number(hourDigits.slice(2, 3)) > 5) {
-      return { allowed: false, error: 'Minutes must be between 00 and 59.' };
-    }
-    if (hourDigits.length === 4 && Number(hourDigits.slice(2, 4)) > 59) {
-      return { allowed: false, error: 'Minutes must be between 00 and 59.' };
-    }
-    return { allowed: true };
-  }
-
-  const minDigits = (parts[1] || '').replace(/\s/g, '');
-  if (hourDigits.length > 2 || minDigits.length > 2) {
-    return { allowed: false };
-  }
-  if (hourDigits.length > 0 && Number(hourDigits) > 23) {
-    return { allowed: false, error: 'Hours must be between 01 and 12 (or 00–23).' };
-  }
-  if (minDigits.length === 1 && Number(minDigits) > 5) {
-    return { allowed: false, error: 'Minutes must be between 00 and 59.' };
-  }
-  if (minDigits.length === 2 && Number(minDigits) > 59) {
-    return { allowed: false, error: 'Minutes must be between 00 and 59.' };
-  }
-  return { allowed: true };
+interface SessionGroup {
+  id: 'morning' | 'afternoon' | 'evening';
+  title: string;
+  hoursLabel: string;
+  slots: SessionSlot[];
 }
 
-function parseHhMmInput(raw: string): { hours: number; minutes: number } | null {
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  const colonMatch = trimmed.match(/^(\d{1,2})\s*:\s*(\d{2})$/);
-  const compactMatch = trimmed.match(/^(\d{2})(\d{2})$/);
-  const match = colonMatch || compactMatch;
-  if (!match) return null;
-  const hours = Number(match[1]);
-  const minutes = Number(match[2]);
-  if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59) return null;
-  return { hours, minutes };
-}
-
-function resolveTimeToMinutes(
-  parsed: { hours: number; minutes: number },
-  period: 'AM' | 'PM',
-): number {
-  if (parsed.hours === 0) return parsed.minutes;
-  if (parsed.hours >= 13) return parsed.hours * 60 + parsed.minutes;
-  let hours24 = parsed.hours;
-  if (period === 'PM' && hours24 !== 12) hours24 += 12;
-  if (period === 'AM' && hours24 === 12) hours24 = 0;
-  return hours24 * 60 + parsed.minutes;
-}
-
-function formatResolvedMinutesTo12(totalMinutes: number): string {
+function formatMinutesTo12(totalMinutes: number): string {
   const hours24 = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
   const period = hours24 >= 12 ? 'PM' : 'AM';
   const hours12 = hours24 % 12 || 12;
   return `${hours12}:${String(minutes).padStart(2, '0')} ${period}`;
+}
+
+function buildHalfHourSlots(startMinutes: number, endMinutes: number): SessionSlot[] {
+  const slots: SessionSlot[] = [];
+  for (let m = startMinutes; m + 30 <= endMinutes; m += 30) {
+    const startLabel = formatMinutesTo12(m);
+    const endLabel = formatMinutesTo12(m + 30);
+    const rangeLabel = `${startLabel} – ${endLabel}`;
+    slots.push({
+      id: rangeLabel,
+      startMinutes: m,
+      endMinutes: m + 30,
+      startLabel,
+      endLabel,
+      rangeLabel,
+    });
+  }
+  return slots;
+}
+
+function getSessionGroupsForDate(isSunday: boolean): SessionGroup[] {
+  if (isSunday) {
+    return [
+      {
+        id: 'morning',
+        title: 'Morning Session',
+        hoursLabel: '10:30 AM – 1:00 PM',
+        slots: buildHalfHourSlots(10 * 60 + 30, 13 * 60),
+      },
+      {
+        id: 'afternoon',
+        title: 'Afternoon Session',
+        hoursLabel: '2:00 PM – 3:00 PM',
+        slots: buildHalfHourSlots(14 * 60, 15 * 60),
+      },
+    ];
+  }
+
+  return [
+    {
+      id: 'morning',
+      title: 'Morning Session',
+      hoursLabel: '9:00 AM – 1:00 PM',
+      slots: buildHalfHourSlots(9 * 60, 13 * 60),
+    },
+    {
+      id: 'afternoon',
+      title: 'Afternoon Session',
+      hoursLabel: '2:00 PM – 5:00 PM',
+      slots: buildHalfHourSlots(14 * 60, 17 * 60),
+    },
+    {
+      id: 'evening',
+      title: 'Evening Session',
+      hoursLabel: '5:00 PM – 8:00 PM',
+      slots: buildHalfHourSlots(17 * 60, 20 * 60),
+    },
+  ];
+}
+
+function parseSlotStartMinutes(timeSlot: string): number | null {
+  const match = timeSlot.trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)/i);
+  if (!match) return null;
+  let hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  const period = match[3].toUpperCase();
+  if (period === 'PM' && hours !== 12) hours += 12;
+  if (period === 'AM' && hours === 12) hours = 0;
+  return hours * 60 + minutes;
 }
 
 function formatIsoToDisplay(iso: string): string {
@@ -307,6 +323,7 @@ function validatePartialDateInput(raw: string): { allowed: boolean; error?: stri
 export function QuickBookingModal({
   isOpen,
   onClose,
+  savedBookings,
   onSubmitBooking,
 }: QuickBookingModalProps) {
   const [now, setNow] = useState(() => new Date());
@@ -315,6 +332,10 @@ export function QuickBookingModal({
   const maxDateDisplay = formatIsoToDisplay(maxDateStr);
 
   const [patientName, setPatientName] = useState('');
+  const [patientAge, setPatientAge] = useState('');
+  const [ageInputError, setAgeInputError] = useState<string | null>(null);
+  const [patientGender, setPatientGender] = useState('');
+  const [genderInputError, setGenderInputError] = useState<string | null>(null);
   const [patientPhone, setPatientPhone] = useState('');
   const [phoneInputError, setPhoneInputError] = useState<string | null>(null);
   const [patientCity, setPatientCity] = useState('');
@@ -330,11 +351,11 @@ export function QuickBookingModal({
     const d = new Date();
     return { year: d.getFullYear(), month: d.getMonth() };
   });
-  const [timeText, setTimeText] = useState('');
-  const [timePeriod, setTimePeriod] = useState<'AM' | 'PM'>(() =>
-    new Date().getHours() >= 12 ? 'PM' : 'AM',
-  );
-  const [timeInputError, setTimeInputError] = useState<string | null>(null);
+  const [selectedSessionId, setSelectedSessionId] = useState<'morning' | 'afternoon' | 'evening'>('morning');
+  const [sessionMenuOpen, setSessionMenuOpen] = useState(false);
+  const [slotMenuOpen, setSlotMenuOpen] = useState(false);
+  const [selectedSlotId, setSelectedSlotId] = useState<string>('');
+  const [slotInputError, setSlotInputError] = useState<string | null>(null);
   const [notes, setNotes] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [confirmedBooking, setConfirmedBooking] = useState<BookingRequest | null>(null);
@@ -344,14 +365,35 @@ export function QuickBookingModal({
   const reasonLabelRef = useRef<HTMLLabelElement>(null);
   const reasonListRef = useRef<HTMLDivElement>(null);
   const selectedReasonOptionRef = useRef<HTMLButtonElement>(null);
+  const sessionFieldRef = useRef<HTMLDivElement>(null);
+  const slotFieldRef = useRef<HTMLDivElement>(null);
   const nameInputRef = useRef<HTMLInputElement>(null);
   const submenuDismissedRef = useRef(false);
 
   const resetForm = () => {
     const freshNow = new Date();
     const freshToday = getLocalTodayIso(freshNow);
+    const freshGroups = getSessionGroupsForDate(isDateSunday(freshToday));
+    const freshNowMins = freshNow.getHours() * 60 + freshNow.getMinutes();
+    const freshBookedMins = savedBookings
+      .filter((booking) => booking.visitDate === freshToday)
+      .map((booking) => parseSlotStartMinutes(booking.timeSlot))
+      .filter((mins): mins is number => mins !== null);
+    const firstOpenGroup =
+      freshGroups.find((group) =>
+        group.slots.some(
+          (slot) =>
+            !freshBookedMins.some((m) => m >= slot.startMinutes && m < slot.endMinutes) &&
+            slot.startMinutes > freshNowMins,
+        ),
+      ) || freshGroups[0];
+
     setNow(freshNow);
     setPatientName('');
+    setPatientAge('');
+    setAgeInputError(null);
+    setPatientGender('');
+    setGenderInputError(null);
     setPatientPhone('');
     setPhoneInputError(null);
     setPatientCity('');
@@ -364,9 +406,11 @@ export function QuickBookingModal({
     setDateInputError(null);
     setCalendarOpen(false);
     setCalendarMonth({ year: freshNow.getFullYear(), month: freshNow.getMonth() });
-    setTimeText('');
-    setTimePeriod(freshNow.getHours() >= 12 ? 'PM' : 'AM');
-    setTimeInputError(null);
+    setSelectedSessionId(firstOpenGroup.id);
+    setSessionMenuOpen(false);
+    setSlotMenuOpen(false);
+    setSelectedSlotId('');
+    setSlotInputError(null);
     setNotes('');
     setFormError(null);
     setConfirmedBooking(null);
@@ -397,6 +441,10 @@ export function QuickBookingModal({
       if (event.key === 'Escape') {
         if (reasonMenuOpen) {
           setReasonMenuOpen(false);
+        } else if (sessionMenuOpen) {
+          setSessionMenuOpen(false);
+        } else if (slotMenuOpen) {
+          setSlotMenuOpen(false);
         } else if (calendarOpen) {
           setCalendarOpen(false);
         } else {
@@ -406,7 +454,7 @@ export function QuickBookingModal({
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, reasonMenuOpen, calendarOpen, onClose]);
+  }, [isOpen, reasonMenuOpen, sessionMenuOpen, slotMenuOpen, calendarOpen, onClose]);
 
   useEffect(() => {
     if (!calendarOpen) return;
@@ -416,8 +464,18 @@ export function QuickBookingModal({
       if (path.length > 0) return path.includes(el);
       return event.target instanceof Node ? el.contains(event.target) : false;
     };
+    const isInsidePopover = (popoverId: string, event: Event) => {
+      const popoverEl = document.querySelector(`[data-upward-popover="${popoverId}"]`);
+      if (!popoverEl) return false;
+      const path = typeof event.composedPath === 'function' ? event.composedPath() : [];
+      if (path.length > 0) return path.includes(popoverEl);
+      return event.target instanceof Node ? popoverEl.contains(event.target) : false;
+    };
     const handleOutsideEvent = (event: Event) => {
-      if (!isInside(dateFieldRef.current, event)) {
+      if (
+        !isInside(dateFieldRef.current, event) &&
+        !isInsidePopover('quick-visit-date-calendar', event)
+      ) {
         submenuDismissedRef.current = true;
         window.setTimeout(() => {
           submenuDismissedRef.current = false;
@@ -464,10 +522,18 @@ export function QuickBookingModal({
       if (path.length > 0) return path.includes(el);
       return event.target instanceof Node ? el.contains(event.target) : false;
     };
+    const isInsidePopover = (popoverId: string, event: Event) => {
+      const popoverEl = document.querySelector(`[data-upward-popover="${popoverId}"]`);
+      if (!popoverEl) return false;
+      const path = typeof event.composedPath === 'function' ? event.composedPath() : [];
+      if (path.length > 0) return path.includes(popoverEl);
+      return event.target instanceof Node ? popoverEl.contains(event.target) : false;
+    };
     const handleOutsideEvent = (event: Event) => {
       if (
         !isInside(reasonFieldRef.current, event) &&
-        !isInside(reasonLabelRef.current, event)
+        !isInside(reasonLabelRef.current, event) &&
+        !isInsidePopover('quick-visit-reason-listbox', event)
       ) {
         submenuDismissedRef.current = true;
         window.setTimeout(() => {
@@ -497,97 +563,159 @@ export function QuickBookingModal({
     };
   }, [reasonMenuOpen]);
 
+  useEffect(() => {
+    if (!sessionMenuOpen && !slotMenuOpen) return;
+    const isInside = (el: HTMLElement | null, event: Event) => {
+      if (!el) return false;
+      const path = typeof event.composedPath === 'function' ? event.composedPath() : [];
+      if (path.length > 0) return path.includes(el);
+      return event.target instanceof Node ? el.contains(event.target) : false;
+    };
+    const isInsidePopover = (popoverId: string, event: Event) => {
+      const popoverEl = document.querySelector(`[data-upward-popover="${popoverId}"]`);
+      if (!popoverEl) return false;
+      const path = typeof event.composedPath === 'function' ? event.composedPath() : [];
+      if (path.length > 0) return path.includes(popoverEl);
+      return event.target instanceof Node ? popoverEl.contains(event.target) : false;
+    };
+    const handleOutsideEvent = (event: Event) => {
+      if (
+        sessionMenuOpen &&
+        !isInside(sessionFieldRef.current, event) &&
+        !isInsidePopover('quick-visit-session-listbox', event)
+      ) {
+        submenuDismissedRef.current = true;
+        window.setTimeout(() => {
+          submenuDismissedRef.current = false;
+        }, 0);
+        setSessionMenuOpen(false);
+      }
+      if (
+        slotMenuOpen &&
+        !isInside(slotFieldRef.current, event) &&
+        !isInsidePopover('quick-visit-time-listbox', event)
+      ) {
+        submenuDismissedRef.current = true;
+        window.setTimeout(() => {
+          submenuDismissedRef.current = false;
+        }, 0);
+        setSlotMenuOpen(false);
+      }
+    };
+    const handleWindowBlur = () => {
+      setSessionMenuOpen(false);
+      setSlotMenuOpen(false);
+    };
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        setSessionMenuOpen(false);
+        setSlotMenuOpen(false);
+      }
+    };
+    window.addEventListener('pointerdown', handleOutsideEvent, true);
+    window.addEventListener('mousedown', handleOutsideEvent, true);
+    window.addEventListener('touchstart', handleOutsideEvent, true);
+    window.addEventListener('focusin', handleOutsideEvent, true);
+    window.addEventListener('blur', handleWindowBlur);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      window.removeEventListener('pointerdown', handleOutsideEvent, true);
+      window.removeEventListener('mousedown', handleOutsideEvent, true);
+      window.removeEventListener('touchstart', handleOutsideEvent, true);
+      window.removeEventListener('focusin', handleOutsideEvent, true);
+      window.removeEventListener('blur', handleWindowBlur);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [sessionMenuOpen, slotMenuOpen]);
+
   const isSundaySelected = isDateSunday(visitDate);
+  const isPastDateSelected = Boolean(visitDate && visitDate < todayStr);
   const isBeyondBookingWindow = Boolean(visitDate && visitDate > maxDateStr);
-  const { minMinutes: clinicMinMinutes, maxMinutes: clinicMaxMinutes } =
-    getClinicHourBounds(visitDate);
+  const isInvalidDateWindow = !visitDate || isPastDateSelected || isBeyondBookingWindow;
+  const sessionGroups = getSessionGroupsForDate(isSundaySelected);
+  const allSlotsForDate = sessionGroups.flatMap((group) => group.slots);
+  const currentMinutes = now.getHours() * 60 + now.getMinutes();
 
-  const handleTimeTextChange = (raw: string) => {
-    const isDeleting = raw.length < timeText.length;
+  const bookedMinutesForDate = savedBookings
+    .filter((booking) => booking.visitDate === visitDate)
+    .map((booking) => parseSlotStartMinutes(booking.timeSlot))
+    .filter((mins): mins is number => mins !== null);
 
-    if (isDeleting && timeText.endsWith(' : ') && raw === timeText.slice(0, -1)) {
-      setTimeText(timeText.slice(0, -3));
-      setTimeInputError(null);
-      return;
-    }
+  const isSlotBooked = (slot: SessionSlot): boolean =>
+    bookedMinutesForDate.some((mins) => mins >= slot.startMinutes && mins < slot.endMinutes);
 
-    if (raw !== '' && !isDeleting) {
-      const check = validatePartialTimeInput(raw);
-      if (!check.allowed) {
-        if (check.error) {
-          setTimeInputError(check.error);
-        }
-        return;
+  const isSlotPassed = (slot: SessionSlot): boolean =>
+    visitDate === todayStr && slot.startMinutes <= currentMinutes;
+
+  const availableSlotCount = isInvalidDateWindow
+    ? 0
+    : allSlotsForDate.filter((slot) => !isSlotBooked(slot) && !isSlotPassed(slot)).length;
+
+  const activeSessionGroup =
+    sessionGroups.find((group) => group.id === selectedSessionId) || sessionGroups[0];
+
+  const activeSessionAvailableCount = isInvalidDateWindow
+    ? 0
+    : activeSessionGroup.slots.filter((slot) => !isSlotBooked(slot) && !isSlotPassed(slot)).length;
+
+  const isSessionPassed = (group: SessionGroup): boolean =>
+    !isInvalidDateWindow &&
+    group.slots.length > 0 &&
+    group.slots.every((slot) => isSlotPassed(slot));
+
+  const activeSessionPassed = isSessionPassed(activeSessionGroup);
+
+  useEffect(() => {
+    const groups = getSessionGroupsForDate(isDateSunday(visitDate));
+    const nowMins = now.getHours() * 60 + now.getMinutes();
+    const bookedMins = savedBookings
+      .filter((booking) => booking.visitDate === visitDate)
+      .map((booking) => parseSlotStartMinutes(booking.timeSlot))
+      .filter((mins): mins is number => mins !== null);
+
+    const hasOpenSlot = (group: SessionGroup) =>
+      group.slots.some(
+        (slot) =>
+          !bookedMins.some((m) => m >= slot.startMinutes && m < slot.endMinutes) &&
+          !(visitDate === todayStr && slot.startMinutes <= nowMins),
+      );
+
+    const currentGroup = groups.find((group) => group.id === selectedSessionId);
+    if (!currentGroup || !hasOpenSlot(currentGroup)) {
+      const firstOpen = groups.find(hasOpenSlot) || groups[0];
+      if (firstOpen && firstOpen.id !== selectedSessionId) {
+        setSelectedSessionId(firstOpen.id);
       }
     }
+  }, [visitDate]);
 
-    let formatted = raw;
-    if (!isDeleting && !raw.includes(':')) {
-      const digitsOnly = raw.replace(/\s/g, '');
-      if (digitsOnly.length === 3) {
-        formatted = `${digitsOnly.slice(0, 2)} : ${digitsOnly.slice(2)}`;
-      } else if (digitsOnly.length === 4) {
-        formatted = `${digitsOnly.slice(0, 2)} : ${digitsOnly.slice(2, 4)}`;
-      }
-    }
-
-    setTimeText(formatted);
-    setTimeInputError(null);
-  };
-
-  const handleTimeTextBlur = () => {
-    const trimmed = timeText.trim();
-    if (!trimmed) {
-      setTimeInputError(null);
+  useEffect(() => {
+    if (!selectedSlotId) return;
+    if (isInvalidDateWindow) {
+      setSelectedSlotId('');
       return;
     }
-    const parsed = parseHhMmInput(trimmed);
-    if (!parsed) {
-      setTimeInputError('Enter a valid time in HH : MM format.');
-      return;
+    const matching = activeSessionGroup.slots.find((slot) => slot.id === selectedSlotId);
+    if (!matching || isSlotBooked(matching) || isSlotPassed(matching)) {
+      setSelectedSlotId('');
     }
-    if (parsed.hours >= 13) {
-      setTimePeriod('PM');
-      setTimeText(
-        `${String(parsed.hours - 12).padStart(2, '0')} : ${String(parsed.minutes).padStart(2, '0')}`,
-      );
-    } else if (parsed.hours === 0) {
-      setTimePeriod('AM');
-      setTimeText(`12 : ${String(parsed.minutes).padStart(2, '0')}`);
-    } else {
-      setTimeText(
-        `${String(parsed.hours).padStart(2, '0')} : ${String(parsed.minutes).padStart(2, '0')}`,
-      );
-    }
-    setTimeInputError(null);
-  };
+  }, [visitDate, selectedSessionId, savedBookings, now, selectedSlotId, isInvalidDateWindow]);
 
   const timeValidationError = (() => {
     if (isBeyondBookingWindow) {
       return `Appointments can only be booked up to 1 month in advance (through ${maxDateDisplay}).`;
     }
-    if (timeInputError) {
-      return timeInputError;
+    if (isPastDateSelected) {
+      return 'Please choose today or an upcoming date to view available sessions.';
     }
-    const currentMinutes = now.getHours() * 60 + now.getMinutes();
-    if (!timeText.trim()) {
-      if (visitDate === todayStr && currentMinutes >= clinicMaxMinutes) {
-        return `Clinic hours for today have ended. Please choose tomorrow or a date through ${maxDateDisplay}.`;
-      }
-      return null;
+    if (!visitDate) {
+      return 'Select a valid appointment date to view available sessions.';
     }
-    const parsed = parseHhMmInput(timeText);
-    if (!parsed) {
-      return null;
+    if (availableSlotCount === 0) {
+      return `No available sessions remain for ${formatIsoToDisplay(visitDate)}. Please select another date through ${maxDateDisplay}.`;
     }
-    const mins = resolveTimeToMinutes(parsed, timePeriod);
-    if (mins < clinicMinMinutes || mins > clinicMaxMinutes) {
-      return isSundaySelected
-        ? 'Please choose a time between 10:30 AM and 3:00 PM on Sundays.'
-        : 'Please choose a time between 9:00 AM and 8:00 PM.';
-    }
-    if (visitDate === todayStr && mins <= currentMinutes) {
-      return 'That time has already passed today. Please choose an upcoming time or another date.';
+    if (slotInputError) {
+      return slotInputError;
     }
     return null;
   })();
@@ -666,6 +794,8 @@ export function QuickBookingModal({
 
   const handleToggleCalendar = () => {
     setReasonMenuOpen(false);
+    setSessionMenuOpen(false);
+    setSlotMenuOpen(false);
     setCalendarOpen((prev) => {
       const next = !prev;
       if (next) {
@@ -727,11 +857,42 @@ export function QuickBookingModal({
     }
   };
 
+  const handleAgeChange = (raw: string) => {
+    const hasInvalidChars = /\D/.test(raw);
+    const digitsOnly = raw.replace(/\D/g, '').slice(0, 3);
+    setPatientAge(digitsOnly);
+
+    if (hasInvalidChars) {
+      setAgeInputError('Enter numbers only.');
+    } else if (digitsOnly && (Number(digitsOnly) < 1 || Number(digitsOnly) > 120)) {
+      setAgeInputError('Enter a valid age between 1 and 120.');
+    } else {
+      setAgeInputError(null);
+    }
+  };
+
+  const handleAgeBlur = () => {
+    if (!patientAge) {
+      setAgeInputError(null);
+      return;
+    }
+    const ageNum = Number(patientAge);
+    if (!Number.isInteger(ageNum) || ageNum < 1 || ageNum > 120) {
+      setAgeInputError('Enter a valid age between 1 and 120.');
+    } else {
+      setPatientAge(String(ageNum));
+      setAgeInputError(null);
+    }
+  };
+
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     setFormError(null);
 
     const trimmedName = patientName.trim();
+    const ageDigits = patientAge.replace(/\D/g, '');
+    const ageNum = Number(ageDigits);
+    const trimmedGender = patientGender.trim();
     const digitsOnly = patientPhone.replace(/\D/g, '');
     const trimmedCity = patientCity.trim();
     const trimmedState = patientState.trim();
@@ -745,6 +906,18 @@ export function QuickBookingModal({
     if (digitsOnly.length !== 10) {
       setPhoneInputError('Please enter a valid 10-digit mobile number.');
       setFormError('Please enter a valid 10-digit mobile number so our desk can confirm.');
+      return;
+    }
+
+    if (!ageDigits || !Number.isInteger(ageNum) || ageNum < 1 || ageNum > 120) {
+      setAgeInputError('Enter a valid age between 1 and 120.');
+      setFormError('Please enter a valid patient age (1–120).');
+      return;
+    }
+
+    if (!trimmedGender) {
+      setGenderInputError('Please select a gender.');
+      setFormError('Please select the patient gender.');
       return;
     }
 
@@ -795,60 +968,66 @@ export function QuickBookingModal({
     }
 
     const submitSunday = isDateSunday(resolvedVisitDate);
-    const { minMinutes: submitMinMinutes, maxMinutes: submitMaxMinutes } =
-      getClinicHourBounds(resolvedVisitDate);
-    const parsedTime = parseHhMmInput(timeText);
+    const submitSlots = getSessionGroupsForDate(submitSunday).flatMap((group) => group.slots);
+    const chosenSlot = submitSlots.find((slot) => slot.id === selectedSlotId);
 
-    if (!parsedTime) {
-      setTimeInputError('Enter a valid time in HH : MM format.');
-      setFormError('Please enter a preferred time in HH : MM format.');
+    if (!chosenSlot) {
+      setSlotInputError('Please select an available 30-minute session time.');
+      setFormError('Please select an available 30-minute session time.');
       return;
     }
 
-    const chosenMinutes = resolveTimeToMinutes(parsedTime, timePeriod);
+    const alreadyBookedOnDate = savedBookings
+      .filter((booking) => booking.visitDate === resolvedVisitDate)
+      .map((booking) => parseSlotStartMinutes(booking.timeSlot))
+      .filter((mins): mins is number => mins !== null)
+      .some((mins) => mins >= chosenSlot.startMinutes && mins < chosenSlot.endMinutes);
 
-    if (chosenMinutes < submitMinMinutes || chosenMinutes > submitMaxMinutes) {
-      setFormError(
-        submitSunday
-          ? 'Please choose a preferred time between 10:30 AM and 3:00 PM on Sundays.'
-          : 'Please choose a preferred time between 9:00 AM and 8:00 PM.',
-      );
+    if (alreadyBookedOnDate) {
+      setSelectedSlotId('');
+      setSlotInputError('This session is already confirmed. Please pick another available slot.');
+      setFormError('This session already has a confirmed appointment. Please choose an available session.');
       return;
     }
 
     if (
       resolvedVisitDate === submitTodayIso &&
-      chosenMinutes <= submitNow.getHours() * 60 + submitNow.getMinutes()
+      chosenSlot.startMinutes <= submitNow.getHours() * 60 + submitNow.getMinutes()
     ) {
-      setFormError(
-        'Selected time has already passed. Please choose an upcoming time or another date.',
-      );
+      setSelectedSlotId('');
+      setSlotInputError('That session time has already passed today. Please pick an upcoming slot.');
+      setFormError('Selected session has already passed. Please choose an available upcoming session.');
       return;
     }
 
+    setAgeInputError(null);
+    setGenderInputError(null);
     setPhoneInputError(null);
-    setTimeInputError(null);
+    setSlotInputError(null);
 
     const created = onSubmitBooking({
       patientName: trimmedName,
+      patientAge: String(ageNum),
+      patientGender: trimmedGender,
       patientPhone: digitsOnly,
       patientCity: trimmedCity,
       patientState: trimmedState,
       visitReason: resolvedVisitReason,
       visitDate: resolvedVisitDate,
-      timeSlot: formatResolvedMinutesTo12(chosenMinutes),
+      timeSlot: chosenSlot.rangeLabel,
       notes: notes.trim(),
     });
 
+    setSelectedSlotId('');
     setConfirmedBooking(created);
   };
 
-  return (
+  const modalContent = (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="quick-booking-modal-title"
-      className="fixed inset-0 z-50 bg-on-surface/50 backdrop-blur-md flex items-center justify-center p-gutter-sm sm:p-gutter-md pb-[max(0.75rem,env(safe-area-inset-bottom))] overflow-y-auto"
+      className="fixed inset-0 z-[100] bg-primary-container flex items-start justify-center px-2.5 sm:px-5 md:px-6 pt-[max(0.625rem,env(safe-area-inset-top))] sm:pt-4 md:pt-5 pb-[max(0.625rem,env(safe-area-inset-bottom))] sm:pb-4 md:pb-5 overflow-hidden"
       onClick={() => {
         if (submenuDismissedRef.current) {
           submenuDismissedRef.current = false;
@@ -857,20 +1036,29 @@ export function QuickBookingModal({
         onClose();
       }}
     >
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden">
+        <img
+          src={CLINIC_IMAGES.doctorTreatingPatient}
+          alt=""
+          className="w-full h-full object-cover object-center scale-110 blur-md"
+        />
+        <div className="absolute inset-0 bg-primary-container/50" />
+      </div>
+
       <div
-        className="w-full max-w-2xl max-h-[90vh] max-h-[90dvh] overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch] rounded-2xl border border-outline-variant bg-surface-container-lowest shadow-2xl my-auto flex flex-col"
+        className="relative z-10 w-full max-w-[min(100%,46rem)] max-h-full overflow-hidden rounded-2xl border border-outline-variant bg-surface-container-lowest shadow-2xl flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
-        <div className="bg-primary-container text-on-primary-container px-gutter-md sm:px-gutter-lg py-gutter-md flex items-start justify-between gap-gutter-md sticky top-0 z-10">
-          <div className="flex flex-col gap-0.5">
-            <span className="inline-flex items-center gap-1.5 font-label text-label-sm uppercase tracking-wider text-on-primary-container/90">
+        <div className="shrink-0 bg-primary-container text-on-primary-container px-3.5 sm:px-6 py-3 sm:py-3.5 flex items-start justify-between gap-gutter-sm sm:gap-gutter-md z-10">
+          <div className="flex flex-col gap-0.5 min-w-0">
+            <span className="inline-flex items-center gap-1.5 font-label text-label-sm uppercase tracking-wider text-on-primary-container/90 truncate">
               <DoctorEmblem variant="dark" className="w-5 h-5 shrink-0" />
-              <span>{CLINIC_INFO.clinicName} · {CLINIC_INFO.doctorFull}</span>
+              <span className="truncate">{CLINIC_INFO.clinicName} · {CLINIC_INFO.doctorFull}</span>
             </span>
             <h2
               id="quick-booking-modal-title"
-              className="font-headline text-title-lg sm:text-headline-md text-on-primary-container"
+              className="font-headline text-title-lg sm:text-headline-md text-on-primary-container leading-snug"
             >
               {confirmedBooking ? 'Appointment Submitted Successfully' : 'Book Your Appointment'}
             </h2>
@@ -887,7 +1075,7 @@ export function QuickBookingModal({
 
         {/* Modal Content */}
         {confirmedBooking ? (
-          <div className="p-gutter-lg sm:p-gutter-xl flex flex-col items-center text-center gap-gutter-md">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch] p-gutter-md sm:p-gutter-xl flex flex-col items-center text-center gap-gutter-md">
             <div className="w-14 h-14 rounded-full bg-surface-variant text-primary flex items-center justify-center">
               <CheckCircle2 className="w-8 h-8" aria-hidden="true" />
             </div>
@@ -918,8 +1106,29 @@ export function QuickBookingModal({
                   {formatIsoToDisplay(confirmedBooking.visitDate)} · {confirmedBooking.timeSlot}
                 </span>
               </div>
+              {(confirmedBooking.patientAge || confirmedBooking.patientGender) && (
+                <div className="flex flex-col gap-0.5 pt-gutter-xs border-t border-outline-variant/60">
+                  <span className="font-label text-label-sm uppercase tracking-wider text-on-surface-variant">
+                    Age &amp; Gender
+                  </span>
+                  <span className="font-body text-body-md text-on-surface">
+                    {[
+                      confirmedBooking.patientAge ? `${confirmedBooking.patientAge} yrs` : '',
+                      confirmedBooking.patientGender,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                </div>
+              )}
               {(confirmedBooking.patientCity || confirmedBooking.patientState) && (
-                <div className="flex flex-col gap-0.5 sm:col-span-2 pt-gutter-xs border-t border-outline-variant/60">
+                <div
+                  className={`flex flex-col gap-0.5 pt-gutter-xs border-t border-outline-variant/60 ${
+                    confirmedBooking.patientAge || confirmedBooking.patientGender
+                      ? ''
+                      : 'sm:col-span-2'
+                  }`}
+                >
                   <span className="font-label text-label-sm uppercase tracking-wider text-on-surface-variant">
                     Village / Town / City &amp; State
                   </span>
@@ -958,9 +1167,10 @@ export function QuickBookingModal({
             </div>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} noValidate className="p-gutter-md sm:p-gutter-lg flex flex-col gap-gutter-md">
+          <form onSubmit={handleSubmit} noValidate className="flex flex-col flex-1 min-h-0">
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch] px-3.5 py-3 sm:px-6 sm:py-4 flex flex-col gap-3 sm:gap-3.5">
             {/* Patient Name & Phone */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-gutter-md">
               <label className="flex flex-col gap-gutter-xs">
                 <span className="font-label text-label-md text-on-surface">Patient full name</span>
                 <input
@@ -1006,8 +1216,65 @@ export function QuickBookingModal({
               </label>
             </div>
 
+            {/* Patient Age & Gender */}
+            <div className="grid grid-cols-2 gap-3 sm:gap-gutter-md">
+              <label className="flex flex-col gap-gutter-xs">
+                <span className="font-label text-label-md text-on-surface">Age</span>
+                <input
+                  id="quick-patient-age"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={3}
+                  required
+                  value={patientAge}
+                  onChange={(e) => handleAgeChange(e.target.value)}
+                  onBlur={handleAgeBlur}
+                  placeholder="e.g. 32"
+                  aria-invalid={ageInputError ? true : undefined}
+                  className={`w-full rounded border bg-surface-container-lowest px-gutter-md py-2.5 font-mono text-mono-md text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:ring-1 ${
+                    ageInputError
+                      ? 'border-error focus:border-error focus:ring-error'
+                      : 'border-outline focus:border-primary focus:ring-primary'
+                  }`}
+                />
+                {ageInputError && (
+                  <span className="font-body text-body-sm text-error">{ageInputError}</span>
+                )}
+              </label>
+
+              <div className="flex flex-col gap-gutter-xs">
+                <label
+                  htmlFor="quick-patient-gender"
+                  className="self-start font-label text-label-md text-on-surface"
+                >
+                  Gender
+                </label>
+                <UpwardSelect
+                  id="quick-patient-gender"
+                  ariaLabel="Select gender"
+                  placeholder="Select gender"
+                  invalid={Boolean(genderInputError)}
+                  value={patientGender}
+                  options={PATIENT_GENDERS}
+                  onChange={(nextGender) => {
+                    setPatientGender(nextGender);
+                    setGenderInputError(null);
+                  }}
+                  onDismissOutside={() => {
+                    submenuDismissedRef.current = true;
+                    window.setTimeout(() => {
+                      submenuDismissedRef.current = false;
+                    }, 0);
+                  }}
+                />
+                {genderInputError && (
+                  <span className="font-body text-body-sm text-error">{genderInputError}</span>
+                )}
+              </div>
+            </div>
+
             {/* Patient Village / Town / City & State */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-gutter-md">
               <label className="flex flex-col gap-gutter-xs">
                 <span className="font-label text-label-md text-on-surface">
                   Village / Town / City
@@ -1029,22 +1296,27 @@ export function QuickBookingModal({
                 </div>
               </label>
 
-              <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-on-surface">State</span>
-                <select
-                  id="quick-patient-state"
-                  required
-                  value={patientState}
-                  onChange={(e) => setPatientState(e.target.value)}
-                  className="ios-select w-full rounded-2xl border border-outline bg-surface-container-lowest px-gutter-md py-2.5 font-body text-body-md text-on-surface focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary cursor-pointer"
+              <div className="flex flex-col gap-gutter-xs">
+                <label
+                  htmlFor="quick-patient-state"
+                  className="self-start font-label text-label-md text-on-surface"
                 >
-                  {INDIAN_STATES.map((stateName) => (
-                    <option key={stateName} value={stateName}>
-                      {stateName}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  State
+                </label>
+                <UpwardSelect
+                  id="quick-patient-state"
+                  ariaLabel="Select state"
+                  value={patientState}
+                  options={INDIAN_STATES}
+                  onChange={setPatientState}
+                  onDismissOutside={() => {
+                    submenuDismissedRef.current = true;
+                    window.setTimeout(() => {
+                      submenuDismissedRef.current = false;
+                    }, 0);
+                  }}
+                />
+              </div>
             </div>
 
             {/* Reason & Date */}
@@ -1092,20 +1364,17 @@ export function QuickBookingModal({
                     />
                   </button>
 
-                  <div
+                  <UpwardPopover
+                    open={reasonMenuOpen}
+                    anchorRef={reasonFieldRef}
                     id="quick-visit-reason-listbox"
                     role="listbox"
-                    aria-label="Select reason for visit"
-                    aria-hidden={!reasonMenuOpen}
-                    className={`absolute left-0 right-0 bottom-[calc(100%+6px)] z-30 ios-picker-menu rounded-2xl border border-outline-variant bg-surface-container-lowest shadow-[0_20px_55px_-12px_rgba(12,24,25,0.28),0_6px_18px_-5px_rgba(12,24,25,0.12)] antialiased overflow-hidden will-change-[opacity,transform] transition-[opacity,transform] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-                      reasonMenuOpen
-                        ? 'opacity-100 translate-y-0 pointer-events-auto'
-                        : 'opacity-0 translate-y-1.5 pointer-events-none'
-                    }`}
+                    ariaLabel="Select reason for visit"
+                    maxHeight={240}
                   >
                     <div
                       ref={reasonListRef}
-                      className="max-h-[42dvh] sm:max-h-60 overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-outline-variant hover:[&::-webkit-scrollbar-thumb]:bg-outline p-1.5 flex flex-col gap-0.5"
+                      className="overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-outline-variant hover:[&::-webkit-scrollbar-thumb]:bg-outline p-1.5 flex flex-col gap-0.5"
                     >
                       {VISIT_REASONS.map((reason) => {
                         const isSelected = visitReason === reason;
@@ -1115,14 +1384,13 @@ export function QuickBookingModal({
                             ref={isSelected ? selectedReasonOptionRef : undefined}
                             type="button"
                             role="option"
-                            tabIndex={reasonMenuOpen ? 0 : -1}
                             aria-selected={isSelected}
                             onClick={() => {
                               setVisitReason(reason);
                               if (reason !== OTHER_VISIT_REASON) setCustomReason('');
                               setReasonMenuOpen(false);
                             }}
-                            className={`ios-picker-option w-full rounded-xl px-3.5 py-3 text-left font-body text-body-md flex items-center justify-between gap-gutter-sm transition-colors duration-150 cursor-pointer ${
+                            className={`ios-picker-option w-full rounded-xl px-3.5 py-2.5 text-left font-body text-body-md flex items-center justify-between gap-gutter-sm transition-colors duration-150 cursor-pointer ${
                               isSelected
                                 ? 'bg-surface-variant text-primary font-medium'
                                 : 'text-on-surface hover:bg-surface-variant/70'
@@ -1140,7 +1408,7 @@ export function QuickBookingModal({
                         );
                       })}
                     </div>
-                  </div>
+                  </UpwardPopover>
                 </div>
                 {visitReason === OTHER_VISIT_REASON && (
                   <input
@@ -1193,12 +1461,17 @@ export function QuickBookingModal({
                     </button>
                   </div>
 
-                  {calendarOpen && (
-                    <div
-                      role="dialog"
-                      aria-label="Choose appointment date"
-                      className="absolute left-0 right-0 sm:left-auto sm:right-0 max-w-full sm:w-72 top-[calc(100%+6px)] z-30 rounded-xl border border-outline-variant bg-surface-container-lowest p-gutter-sm sm:p-gutter-md shadow-xl flex flex-col gap-gutter-sm"
-                    >
+                  <UpwardPopover
+                    open={calendarOpen}
+                    anchorRef={dateFieldRef}
+                    id="quick-visit-date-calendar"
+                    role="dialog"
+                    ariaLabel="Choose appointment date"
+                    alignRight
+                    minWidth={288}
+                    maxHeight={360}
+                  >
+                    <div className="p-gutter-sm sm:p-gutter-md flex flex-col gap-gutter-sm overflow-y-auto">
                       <div className="flex items-center justify-between gap-gutter-xs">
                         <button
                           type="button"
@@ -1283,7 +1556,7 @@ export function QuickBookingModal({
                         </button>
                       </div>
                     </div>
-                  )}
+                  </UpwardPopover>
                 </div>
 
                 {dateInputError ? (
@@ -1296,81 +1569,311 @@ export function QuickBookingModal({
 
                 {isSundaySelected && !isBeyondBookingWindow && (
                   <span className="font-body text-body-sm text-tertiary">
-                    Sunday hours are 10:30 AM – 3:00 PM (morning session only).
+                    Sunday hours: 10:30 AM – 3:00 PM (1:00 PM – 2:00 PM lunch break).
                   </span>
                 )}
               </div>
             </div>
 
-            {/* Preferred Time */}
+            {/* Session & 30-Minute Time Slot Dropdowns */}
             <div className="flex flex-col gap-gutter-xs">
-              <label htmlFor="quick-visit-time" className="font-label text-label-md text-on-surface">
-                Preferred time
-              </label>
-              <div className="flex items-stretch gap-gutter-sm">
-                <div className="relative flex-1 flex items-center">
-                  <Clock
-                    className="w-4 h-4 absolute left-3 text-on-surface-variant pointer-events-none"
-                    aria-hidden="true"
-                  />
-                  <input
-                    id="quick-visit-time"
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="off"
-                    required
-                    value={timeText}
-                    disabled={isBeyondBookingWindow}
-                    onChange={(e) => handleTimeTextChange(e.target.value)}
-                    onBlur={handleTimeTextBlur}
-                    placeholder="HH : MM"
-                    aria-invalid={timeValidationError ? true : undefined}
-                    aria-describedby="quick-visit-time-hint"
-                    className={`w-full rounded border bg-surface-container-lowest pl-10 pr-gutter-md py-2.5 font-mono text-mono-md text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:ring-1 disabled:opacity-50 disabled:cursor-not-allowed ${
-                      timeValidationError
-                        ? 'border-error focus:border-error focus:ring-error'
-                        : 'border-outline focus:border-primary focus:ring-primary'
-                    }`}
-                  />
-                </div>
-                <div
-                  role="group"
-                  aria-label="AM or PM"
-                  className="inline-flex rounded border border-outline bg-surface-container-lowest overflow-hidden shrink-0"
-                >
-                  {(['AM', 'PM'] as const).map((period) => {
-                    const isActive = timePeriod === period;
-                    return (
-                      <button
-                        key={period}
-                        type="button"
-                        disabled={isBeyondBookingWindow}
-                        aria-pressed={isActive}
-                        onClick={() => {
-                          setTimePeriod(period);
-                          setTimeInputError(null);
-                        }}
-                        className={`px-3.5 py-2.5 font-mono text-mono-md transition-colors duration-state-change cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-                          isActive
-                            ? 'bg-primary text-on-primary font-semibold'
-                            : 'text-on-surface hover:bg-surface-variant'
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md items-start">
+                {/* Session Dropdown: Morning / Afternoon / Evening */}
+                <div className="flex flex-col gap-gutter-xs">
+                  <label
+                    htmlFor="quick-visit-session"
+                    className="self-start font-label text-label-md text-on-surface"
+                  >
+                    Session
+                  </label>
+                  <div ref={sessionFieldRef} className="relative">
+                    <button
+                      id="quick-visit-session"
+                      type="button"
+                      disabled={isInvalidDateWindow}
+                      aria-haspopup="listbox"
+                      aria-expanded={sessionMenuOpen}
+                      aria-controls="quick-visit-session-listbox"
+                      onClick={() => {
+                        if (isInvalidDateWindow) return;
+                        setCalendarOpen(false);
+                        setReasonMenuOpen(false);
+                        setSlotMenuOpen(false);
+                        setSessionMenuOpen((prev) => !prev);
+                      }}
+                      className={`ios-picker-trigger w-full rounded-2xl border bg-surface-container-lowest px-gutter-md py-3 font-body text-body-md text-on-surface flex items-center justify-between gap-gutter-sm text-left transition-colors duration-150 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary disabled:opacity-50 disabled:cursor-not-allowed ${
+                        sessionMenuOpen
+                          ? 'border-primary ring-1 ring-primary cursor-pointer'
+                          : 'border-outline cursor-pointer'
+                      }`}
+                    >
+                      <span className="truncate flex items-center gap-2 min-w-0">
+                        <span className="font-medium truncate">{activeSessionGroup.title}</span>
+                        <span className="font-mono text-label-sm text-on-surface-variant tabular-nums shrink-0">
+                          {activeSessionGroup.hoursLabel}
+                        </span>
+                        {activeSessionPassed && (
+                          <span className="font-label text-label-sm text-outline shrink-0">
+                            Passed
+                          </span>
+                        )}
+                      </span>
+                      <ChevronDown
+                        className={`w-4 h-4 text-on-surface-variant shrink-0 transition-transform duration-150 ease-out ${
+                          sessionMenuOpen ? 'rotate-180 text-primary' : ''
                         }`}
-                      >
-                        {period}
-                      </button>
-                    );
-                  })}
+                        aria-hidden="true"
+                      />
+                    </button>
+
+                    <UpwardPopover
+                      open={sessionMenuOpen}
+                      anchorRef={sessionFieldRef}
+                      id="quick-visit-session-listbox"
+                      role="listbox"
+                      ariaLabel="Select appointment session"
+                      maxHeight={300}
+                    >
+                      <div className="p-1.5 flex flex-col gap-0.5 overflow-y-auto">
+                        {(['morning', 'afternoon', 'evening'] as const).map((sessionKey) => {
+                          const group = sessionGroups.find((g) => g.id === sessionKey);
+                          const isSundayClosedEvening = !group && sessionKey === 'evening';
+                          const openCount = group
+                            ? group.slots.filter((slot) => !isSlotBooked(slot) && !isSlotPassed(slot))
+                                .length
+                            : 0;
+                          const allPassed = Boolean(group && isSessionPassed(group));
+                          const isSelected = activeSessionGroup.id === sessionKey;
+                          const labelTitle =
+                            sessionKey === 'morning'
+                              ? 'Morning'
+                              : sessionKey === 'afternoon'
+                                ? 'Afternoon'
+                                : 'Evening';
+
+                          return (
+                            <div key={sessionKey} className="flex flex-col gap-0.5">
+                              <button
+                                type="button"
+                                role="option"
+                                disabled={isSundayClosedEvening}
+                                aria-selected={isSelected}
+                                onClick={() => {
+                                  if (isSundayClosedEvening) return;
+                                  setSelectedSessionId(sessionKey);
+                                  setSelectedSlotId('');
+                                  setSlotInputError(null);
+                                  setFormError(null);
+                                  setSessionMenuOpen(false);
+                                }}
+                                className={`ios-picker-option w-full rounded-xl px-3.5 py-2.5 text-left flex items-center justify-between gap-gutter-sm transition-colors duration-150 ${
+                                  isSundayClosedEvening
+                                    ? 'text-outline opacity-60 cursor-not-allowed'
+                                    : isSelected
+                                      ? 'bg-surface-variant text-primary font-medium cursor-pointer'
+                                      : allPassed
+                                        ? 'text-on-surface-variant opacity-75 hover:bg-surface-variant/50 cursor-pointer'
+                                        : 'text-on-surface hover:bg-surface-variant/70 cursor-pointer'
+                                }`}
+                              >
+                                <span className="flex flex-col gap-0.5 min-w-0">
+                                  <span className="font-body text-body-md leading-snug">
+                                    {labelTitle}
+                                  </span>
+                                  <span className="font-mono text-label-sm text-on-surface-variant tabular-nums">
+                                    {group ? group.hoursLabel : 'Closed on Sundays'}
+                                  </span>
+                                </span>
+                                <span className="inline-flex items-center gap-1.5 shrink-0">
+                                  {group && (
+                                    <span
+                                      className={`font-label text-label-sm tabular-nums ${
+                                        openCount > 0
+                                          ? 'text-primary'
+                                          : allPassed
+                                            ? 'text-outline'
+                                            : 'text-error'
+                                      }`}
+                                    >
+                                      {openCount > 0
+                                        ? `${openCount} open`
+                                        : allPassed
+                                          ? 'Passed'
+                                          : 'Full'}
+                                    </span>
+                                  )}
+                                  {isSelected && (
+                                    <Check
+                                      className="w-4 h-4 text-primary shrink-0"
+                                      strokeWidth={2.5}
+                                      aria-hidden="true"
+                                    />
+                                  )}
+                                </span>
+                              </button>
+
+                              {sessionKey === 'morning' && (
+                                <div className="mx-1.5 my-0.5 rounded-lg border border-dashed border-secondary/40 bg-secondary-container/60 px-2.5 py-1.5 flex items-center justify-between gap-2 text-on-secondary-container">
+                                  <span className="inline-flex items-center gap-1.5 font-label text-label-sm">
+                                    <Coffee className="w-3.5 h-3.5 text-secondary shrink-0" aria-hidden="true" />
+                                    <span>Lunch Break</span>
+                                  </span>
+                                  <span className="font-mono text-label-sm tabular-nums">
+                                    1:00 PM – 2:00 PM
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </UpwardPopover>
+                  </div>
+                </div>
+
+                {/* 30-Minute Time Slot Dropdown */}
+                <div className="flex flex-col gap-gutter-xs">
+                  <label
+                    htmlFor="quick-visit-time"
+                    className="self-start font-label text-label-md text-on-surface"
+                  >
+                    Available time (30-min intervals)
+                  </label>
+                  <div ref={slotFieldRef} className="relative">
+                    <button
+                      id="quick-visit-time"
+                      type="button"
+                      disabled={isInvalidDateWindow}
+                      aria-haspopup="listbox"
+                      aria-expanded={slotMenuOpen}
+                      aria-controls="quick-visit-time-listbox"
+                      aria-invalid={timeValidationError ? true : undefined}
+                      aria-describedby="quick-visit-time-hint"
+                      onClick={() => {
+                        if (isInvalidDateWindow) return;
+                        setCalendarOpen(false);
+                        setReasonMenuOpen(false);
+                        setSessionMenuOpen(false);
+                        setSlotMenuOpen((prev) => !prev);
+                      }}
+                      className={`ios-picker-trigger w-full rounded-2xl border bg-surface-container-lowest px-gutter-md py-3 font-body text-body-md flex items-center justify-between gap-gutter-sm text-left transition-colors duration-150 focus:outline-none focus:ring-1 disabled:opacity-50 disabled:cursor-not-allowed ${
+                        timeValidationError
+                          ? 'border-error focus:border-error focus:ring-error cursor-pointer'
+                          : slotMenuOpen
+                            ? 'border-primary ring-1 ring-primary cursor-pointer'
+                            : 'border-outline focus:border-primary focus:ring-primary cursor-pointer'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-2 min-w-0">
+                        <Clock className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
+                        {selectedSlotId ? (
+                          <span className="font-mono text-mono-md text-on-surface tabular-nums truncate">
+                            {selectedSlotId}
+                          </span>
+                        ) : (
+                          <span className="text-on-surface-variant truncate">
+                            {activeSessionAvailableCount > 0
+                              ? `Select time (${activeSessionAvailableCount} available)`
+                              : activeSessionPassed
+                                ? 'Session has passed'
+                                : 'Session is full'}
+                          </span>
+                        )}
+                      </span>
+                      <ChevronDown
+                        className={`w-4 h-4 text-on-surface-variant shrink-0 transition-transform duration-150 ease-out ${
+                          slotMenuOpen ? 'rotate-180 text-primary' : ''
+                        }`}
+                        aria-hidden="true"
+                      />
+                    </button>
+
+                    <UpwardPopover
+                      open={slotMenuOpen}
+                      anchorRef={slotFieldRef}
+                      id="quick-visit-time-listbox"
+                      role="listbox"
+                      ariaLabel="Select available 30-minute time slot"
+                      maxHeight={260}
+                    >
+                      <div className="overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-outline-variant hover:[&::-webkit-scrollbar-thumb]:bg-outline p-1.5 flex flex-col gap-0.5">
+                        {activeSessionGroup.slots.map((slot) => {
+                          const passed = !isInvalidDateWindow && isSlotPassed(slot);
+                          const booked = !isInvalidDateWindow && !passed && isSlotBooked(slot);
+                          const disabled = isInvalidDateWindow || booked || passed;
+                          const isSelected = !disabled && selectedSlotId === slot.id;
+
+                          return (
+                            <button
+                              key={slot.id}
+                              type="button"
+                              role="option"
+                              disabled={disabled}
+                              aria-selected={isSelected}
+                              onClick={() => {
+                                if (disabled) return;
+                                setSelectedSlotId(slot.id);
+                                setSlotInputError(null);
+                                setFormError(null);
+                                setSlotMenuOpen(false);
+                              }}
+                              className={`ios-picker-option w-full rounded-xl px-3.5 py-2.5 text-left flex items-center justify-between gap-gutter-sm transition-colors duration-150 ${
+                                isSelected
+                                  ? 'bg-surface-variant text-primary font-medium cursor-pointer'
+                                  : booked
+                                    ? 'bg-surface-container-low/80 text-on-surface-variant/75 cursor-not-allowed'
+                                    : passed
+                                      ? 'text-outline opacity-60 cursor-not-allowed'
+                                      : 'text-on-surface hover:bg-surface-variant/70 cursor-pointer'
+                              }`}
+                            >
+                              <span
+                                className={`font-mono text-mono-md tabular-nums ${
+                                  booked ? 'line-through' : ''
+                                }`}
+                              >
+                                {slot.rangeLabel}
+                              </span>
+                              <span className="inline-flex items-center gap-1.5 shrink-0">
+                                {booked ? (
+                                  <span className="inline-flex items-center gap-1 font-label text-label-sm text-error">
+                                    <Lock className="w-3 h-3 shrink-0" aria-hidden="true" />
+                                    <span>Booked</span>
+                                  </span>
+                                ) : passed ? (
+                                  <span className="font-label text-label-sm text-outline">
+                                    Passed
+                                  </span>
+                                ) : isSelected ? (
+                                  <Check
+                                    className="w-4 h-4 text-primary shrink-0"
+                                    strokeWidth={2.5}
+                                    aria-hidden="true"
+                                  />
+                                ) : (
+                                  <span className="font-label text-label-sm text-primary">
+                                    Available
+                                  </span>
+                                )}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </UpwardPopover>
+                  </div>
                 </div>
               </div>
+
               {timeValidationError ? (
                 <span id="quick-visit-time-hint" className="font-body text-body-sm text-error">
                   {timeValidationError}
                 </span>
               ) : (
                 <span id="quick-visit-time-hint" className="font-body text-body-sm text-on-surface-variant">
-                  {isSundaySelected
-                    ? `Format HH : MM · Sunday hours: ${CLINIC_INFO.hoursSunday}`
-                    : `Format HH : MM · Clinic hours: ${CLINIC_INFO.hoursWeekday} (Mon – Sat)`}
+                  {selectedSlotId
+                    ? `Selected: ${activeSessionGroup.title} · ${selectedSlotId} on ${formatIsoToDisplay(visitDate)}`
+                    : `Afternoon lunch break: 1:00 PM – 2:00 PM (1 hr) · Confirmed appointments are locked (${availableSlotCount} slots open)`}
                 </span>
               )}
             </div>
@@ -1399,17 +1902,19 @@ export function QuickBookingModal({
               </div>
             )}
 
-            <div className="pt-gutter-xs border-t border-outline-variant flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-gutter-sm">
+            </div>
+
+            <div className="shrink-0 px-3.5 sm:px-6 py-2.5 sm:py-3 border-t border-outline-variant bg-surface-container-lowest flex items-center justify-end gap-2.5 sm:gap-gutter-sm">
               <button
                 type="button"
                 onClick={onClose}
-                className="px-gutter-lg py-2.5 rounded-full border border-outline-variant bg-surface-container-lowest text-on-surface hover:border-primary font-label text-label-lg transition-colors cursor-pointer"
+                className="shrink-0 px-4 sm:px-gutter-lg py-2.5 rounded-full border border-outline-variant bg-surface-container-lowest text-on-surface hover:border-primary font-label text-label-lg transition-colors cursor-pointer whitespace-nowrap"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-2.5 rounded-full bg-primary text-on-primary hover:bg-primary-container font-label text-label-lg transition-colors cursor-pointer whitespace-nowrap"
+                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-gutter-xs sm:gap-gutter-sm px-4 sm:px-gutter-lg py-2.5 rounded-full bg-primary text-on-primary hover:bg-primary-container font-label text-label-lg transition-colors cursor-pointer whitespace-nowrap"
               >
                 <Calendar className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>Submit appointment</span>
@@ -1420,4 +1925,10 @@ export function QuickBookingModal({
       </div>
     </div>
   );
+
+  if (typeof document === 'undefined') {
+    return modalContent;
+  }
+
+  return createPortal(modalContent, document.body);
 }

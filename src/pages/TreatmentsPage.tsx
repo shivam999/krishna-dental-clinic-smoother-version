@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CLINIC_IMAGES, CLINIC_INFO, type PageRoute } from '../data/clinic';
+import { CLINIC_IMAGES, CLINIC_INFO, HOMEPAGE_TREATMENTS, type PageRoute } from '../data/clinic';
 import { ClinicImage } from '../components/ClinicImage';
 
 const SERVICES: readonly [title: string, description: string, bookingReason: string][] = [
@@ -54,6 +54,59 @@ export function TreatmentsPage({ onNavigate }: { onNavigate: (page: PageRoute, o
           />
         </div>
       </header>
+
+      {/* Popular Everyday Treatments & Visit Durations */}
+      <section className="mb-gutter-xl pb-gutter-xl border-b border-outline-variant">
+        <div className="flex flex-col gap-gutter-xs max-w-prose mb-gutter-lg">
+          <h2 className="font-headline text-headline-md md:text-headline-lg text-on-surface text-balance">
+            Popular treatments &amp; visit times
+          </h2>
+          <p className="font-body text-body-md text-on-surface-variant text-pretty">
+            Common preventive, pain-relief, restorative and tooth-replacement appointments with typical visit durations.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-md md:gap-gutter-lg items-stretch">
+          {HOMEPAGE_TREATMENTS.map((item) => (
+            <article
+              key={item.id}
+              className="h-full bg-surface-container-lowest border border-outline-variant rounded-lg p-gutter-md md:p-gutter-lg flex flex-col justify-between gap-gutter-sm md:gap-gutter-md"
+            >
+              <div className="flex flex-col gap-gutter-xs sm:gap-gutter-sm">
+                <header className="flex flex-col gap-gutter-xs">
+                  <h3 className="font-title text-title-lg text-on-surface">{item.title}</h3>
+                  <p className="font-body text-body-sm text-on-surface-variant">{item.subtitle}</p>
+                </header>
+                <p className="font-body text-body-md text-on-surface-variant">{item.description}</p>
+              </div>
+              <div className="pt-gutter-sm border-t border-outline-variant flex items-center justify-between">
+                <span className="font-body text-body-sm text-on-surface-variant">
+                  {item.durationOrVisits}
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onNavigate(item.targetPage, {
+                      reason: item.bookingReason,
+                      scrollToForm: item.targetPage === 'booking',
+                    })
+                  }
+                  className="font-label text-label-lg text-primary hover:underline cursor-pointer"
+                >
+                  {item.actionLabel}
+                </button>
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <div className="flex flex-col gap-gutter-xs max-w-prose mb-gutter-md">
+        <h2 className="font-headline text-headline-md md:text-headline-lg text-on-surface text-balance">
+          All specialist &amp; general services
+        </h2>
+      </div>
+
       <div className="flex flex-wrap gap-2 mb-gutter-lg">
         {groups.map((g) => (
           <button

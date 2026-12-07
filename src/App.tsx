@@ -17,6 +17,7 @@ import { TreatmentsPage } from './pages/TreatmentsPage';
 
 const SHOUTOUTS_STORAGE_KEY = 'krishna_dental_shoutouts_v2';
 const APPRECIATED_STORAGE_KEY = 'krishna_dental_shoutout_likes_v2';
+const BOOKINGS_STORAGE_KEY = 'krishna_dental_bookings_v1';
 
 function readInitialRoute(): PageRoute {
   const hash = window.location.hash.replace('#', '');
@@ -58,12 +59,23 @@ function readStoredAppreciatedIds(): string[] {
   }
 }
 
+function readStoredBookings(): BookingRequest[] {
+  try {
+    const raw = window.localStorage.getItem(BOOKINGS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
 export default function App() {
   const mapsApiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined;
   const [currentPage, setCurrentPage] = useState<PageRoute>(readInitialRoute);
   const [preselectedReason, setPreselectedReason] = useState<string | undefined>(undefined);
   const [bookingFormFocusTick, setBookingFormFocusTick] = useState(0);
-  const [savedBookings, setSavedBookings] = useState<BookingRequest[]>([]);
+  const [savedBookings, setSavedBookings] = useState<BookingRequest[]>(readStoredBookings);
   const [shoutouts, setShoutouts] = useState<ShoutOutItem[]>(readStoredShoutOuts);
   const [appreciatedIds, setAppreciatedIds] = useState<string[]>(readStoredAppreciatedIds);
   const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
@@ -134,12 +146,22 @@ export default function App() {
     };
     const next = [created, ...savedBookings];
     setSavedBookings(next);
+    try {
+      window.localStorage.setItem(BOOKINGS_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore storage quota issues
+    }
     return created;
   };
 
   const handleCancelBooking = (id: string) => {
     const next = savedBookings.filter((b) => b.id !== id);
     setSavedBookings(next);
+    try {
+      window.localStorage.setItem(BOOKINGS_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore storage quota issues
+    }
   };
 
   const handleToggleAppreciate = (id: string) => {
@@ -225,7 +247,11 @@ export default function App() {
 
       <main id="main-content" tabIndex={-1} className="flex-1 page-transition" key={currentPage}>
         {currentPage === 'home' && (
-          <HomePage onNavigate={handleNavigate} onSubmitBooking={handleSubmitBooking} />
+          <HomePage
+            onNavigate={handleNavigate}
+            savedBookings={savedBookings}
+            onSubmitBooking={handleSubmitBooking}
+          />
         )}
         {currentPage === 'treatments' && <TreatmentsPage onNavigate={handleNavigate} />}
         {currentPage === 'awards' && <AwardsPage onNavigate={handleNavigate} />}

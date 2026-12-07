@@ -588,7 +588,7 @@ function DirectionsControls({
           {showDropdown && (suggestions.length > 0 || autocompleteLoading) && (
             <ul
               role="listbox"
-              className="absolute z-20 left-0 right-0 mt-1 bg-surface-container-lowest border border-outline-variant rounded-lg overflow-hidden shadow-md max-h-56 overflow-y-auto"
+              className="absolute z-20 left-0 right-0 bottom-[calc(100%+6px)] bg-surface-container-lowest border border-outline-variant rounded-lg overflow-hidden shadow-md max-h-56 overflow-y-auto"
             >
               {autocompleteLoading && suggestions.length === 0 && (
                 <li className="px-gutter-md py-2.5 font-body text-body-sm text-on-surface-variant flex items-center gap-2">

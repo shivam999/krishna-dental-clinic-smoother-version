@@ -362,10 +362,11 @@
   @media (max-width: 639px) {
     .ios-picker-menu {
       position: fixed;
+      top: auto;
       left: 0.75rem;
       right: 0.75rem;
       bottom: max(0.75rem, env(safe-area-inset-bottom));
-      z-index: 80;
+      z-index: 120;
       max-height: min(68dvh, 34rem);
       border-radius: 22px;
       padding: 0.5rem;
@@ -373,3 +374,16 @@
     }
   }
 }
+
+@media (hover: hover) {
+  :is(button, a):is(.bg-surface-container-lowest, .bg-white):not(:disabled):not(.ios-picker-trigger):not([role="option"]):hover {
+    background-color: var(--color-on-surface);
+    border-color: var(--color-on-surface);
+    color: var(--color-on-primary);
+  }
+
+  :is(button, a):is(.bg-surface-container-lowest, .bg-white):not(:disabled):not(.ios-picker-trigger):not([role="option"]):hover svg {
+    color: var(--color-on-primary);
+  }
+}
+

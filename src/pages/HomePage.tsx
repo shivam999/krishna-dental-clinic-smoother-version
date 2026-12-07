@@ -1,9 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { MapPin, Navigation, Phone } from 'lucide-react';
 import {
   CLINIC_IMAGES,
   CLINIC_INFO,
-  HOMEPAGE_TREATMENTS,
   type BookingRequest,
   type PageRoute,
 } from '../data/clinic';
@@ -13,23 +12,101 @@ import { DoctorEmblem } from '../components/DoctorEmblem';
 import { QuickBookingModal } from '../components/QuickBookingModal';
 
 interface HomePageProps {
-  onNavigate: (
+  onNavigate?: (
     page: PageRoute,
     options?: { reason?: string; scrollToForm?: boolean },
   ) => void;
+  savedBookings: BookingRequest[];
   onSubmitBooking: (booking: Omit<BookingRequest, 'id' | 'createdAt'>) => BookingRequest;
 }
 
-export function HomePage({ onNavigate, onSubmitBooking }: HomePageProps) {
+function isMobilePhoneDevice(): boolean {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
+
+  const ua = navigator.userAgent || '';
+  const isExplicitTablet =
+    /iPad|Tablet|PlayBook|Silk|Kindle|Nexus 7|Nexus 9|Nexus 10|SM-T|GT-P|KFAPWI/i.test(ua) ||
+    (/Android/i.test(ua) && !/Mobile/i.test(ua)) ||
+    (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
+
+  if (isExplicitTablet) return false;
+
+  const minScreenDim = Math.min(
+    window.screen.width || window.innerWidth,
+    window.screen.height || window.innerHeight,
+  );
+
+  const uaData = (navigator as Navigator & { userAgentData?: { mobile?: boolean } }).userAgentData;
+  if (typeof uaData?.mobile === 'boolean') {
+    return uaData.mobile && minScreenDim < 600;
+  }
+
+  const isPhoneUa =
+    /iPhone|iPod|Windows Phone|IEMobile|Opera Mini|BlackBerry|BB10/i.test(ua) ||
+    (/Android/i.test(ua) && /Mobile/i.test(ua));
+
+  return isPhoneUa && minScreenDim < 600;
+}
+
+export function HomePage({ savedBookings, onSubmitBooking }: HomePageProps) {
   const [quickBookOpen, setQuickBookOpen] = useState(false);
+  const [isMobilePhone, setIsMobilePhone] = useState(() => isMobilePhoneDevice());
+
+  useEffect(() => {
+    const updateDeviceType = () => setIsMobilePhone(isMobilePhoneDevice());
+    window.addEventListener('resize', updateDeviceType);
+    window.addEventListener('orientationchange', updateDeviceType);
+    return () => {
+      window.removeEventListener('resize', updateDeviceType);
+      window.removeEventListener('orientationchange', updateDeviceType);
+    };
+  }, []);
 
   return (
     <>
+      {/* Consultation & Dental Checkup Fee Banner — Visible Immediately Above the Fold */}
+      <section
+        aria-label="Consultation and checkup fee"
+        className="bg-secondary-container text-on-secondary-container border-b border-secondary/30"
+      >
+        <div className="max-w-7xl mx-auto px-gutter-md md:px-page-margin py-2.5 flex items-center justify-between gap-gutter-sm sm:gap-gutter-md">
+          <div className="flex flex-wrap items-center gap-x-gutter-sm sm:gap-x-gutter-md gap-y-0.5 min-w-0">
+            <div className="flex items-baseline gap-1 shrink-0">
+              <span className="font-display text-title-lg sm:text-headline-md text-tertiary tabular-nums leading-none">
+                {CLINIC_INFO.consultationFee}
+              </span>
+              <span className="font-label text-label-sm sm:text-label-md text-on-secondary-container/80 whitespace-nowrap">
+                / visit
+              </span>
+            </div>
+
+            <div className="hidden sm:block w-px h-5 bg-secondary/35 shrink-0" aria-hidden="true" />
+
+            <p className="font-body text-body-sm sm:text-body-md text-on-secondary-container leading-snug">
+              <strong className="font-display font-semibold text-tertiary">
+                Consultation &amp; Dental Checkup Fee
+              </strong>
+              <span className="hidden lg:inline text-on-secondary-container/90">
+                {' '}· Includes full oral examination &amp; written treatment plan
+              </span>
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setQuickBookOpen(true)}
+            className="inline-flex items-center justify-center px-4 sm:px-5 py-2 rounded-full bg-primary text-on-primary hover:bg-primary-container transition-colors duration-state-change font-label text-label-md sm:text-label-lg whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            Book checkup
+          </button>
+        </div>
+      </section>
+
       {/* Full-Width Hero Banner with Seamless Full-Height Doctor Portrait */}
       <section className="bg-primary-container text-on-primary-container relative overflow-hidden pt-gutter-lg lg:py-0">
-        <div className="max-w-7xl mx-auto px-gutter-md md:px-page-margin grid grid-cols-1 lg:grid-cols-12 gap-gutter-md lg:gap-gutter-lg items-center lg:min-h-[500px] xl:min-h-[540px]">
+        <div className="max-w-7xl mx-auto px-gutter-md md:px-page-margin grid grid-cols-1 lg:grid-cols-12 gap-gutter-md lg:gap-gutter-lg items-center lg:min-h-[450px] xl:min-h-[480px]">
           {/* Left: Bold Headline + Dual White Pill CTAs */}
-          <div className="lg:col-span-4 flex flex-col gap-gutter-lg lg:py-gutter-xl z-10">
+          <div className="lg:col-span-4 flex flex-col gap-gutter-lg lg:py-gutter-lg z-10">
             <div className="flex flex-col gap-gutter-xs">
               <h1 className="font-display text-[22px] leading-[28px] sm:text-[24px] sm:leading-[30px] md:text-[26px] md:leading-[32px] tracking-[-0.3px] font-semibold text-on-primary-container text-balance">
                 <span className="sm:hidden">Gentle dental care for every smile</span>
@@ -52,7 +129,9 @@ export function HomePage({ onNavigate, onSubmitBooking }: HomePageProps) {
                 <span className="font-label text-label-lg">Book online</span>
               </button>
               <a
-                href={CLINIC_INFO.phoneHref}
+                href={isMobilePhone ? CLINIC_INFO.phoneHref : CLINIC_INFO.whatsappHref}
+                target={isMobilePhone ? undefined : '_blank'}
+                rel={isMobilePhone ? undefined : 'noopener noreferrer'}
                 className="inline-flex items-center justify-center gap-gutter-xs sm:gap-gutter-sm px-gutter-md sm:px-gutter-lg py-3 rounded-full bg-surface-container-lowest text-primary hover:bg-surface-variant transition-colors duration-state-change whitespace-nowrap"
               >
                 <Phone className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -72,14 +151,14 @@ export function HomePage({ onNavigate, onSubmitBooking }: HomePageProps) {
                 src={CLINIC_IMAGES.doctorHeroTeal}
                 alt={`${CLINIC_INFO.doctorFull} at ${CLINIC_INFO.clinicName}`}
                 fallbackLabel={CLINIC_INFO.doctorFull}
-                className="w-full h-[360px] sm:h-[440px] lg:h-[500px] xl:h-[540px] object-cover object-top block [-webkit-mask-image:linear-gradient(to_bottom,transparent_0%,black_3%,black_100%)] [mask-image:linear-gradient(to_bottom,transparent_0%,black_3%,black_100%)]"
+                className="w-full h-[360px] sm:h-[420px] lg:h-[450px] xl:h-[480px] object-cover object-top block [-webkit-mask-image:linear-gradient(to_bottom,transparent_0%,black_3%,black_100%)] [mask-image:linear-gradient(to_bottom,transparent_0%,black_3%,black_100%)]"
               />
             </div>
           </div>
 
           {/* Right / Under Photo: Lead Dentist Profile & Credentials */}
-          <div className="lg:col-span-4 flex flex-col items-stretch pb-gutter-lg lg:py-gutter-xl z-10">
-            <div className="w-full border border-on-primary/40 bg-primary/85 rounded-lg p-gutter-md md:p-gutter-lg text-left flex flex-col gap-gutter-sm">
+          <div className="lg:col-span-4 flex flex-col items-stretch pb-gutter-lg lg:py-gutter-lg z-10">
+            <div className="w-full border border-on-primary/40 bg-primary/85 rounded-lg p-gutter-md md:p-5 text-left flex flex-col gap-gutter-sm">
               <span className="font-label text-label-md text-secondary-container uppercase tracking-wider">
                 Meet your dentist
               </span>
@@ -98,7 +177,7 @@ export function HomePage({ onNavigate, onSubmitBooking }: HomePageProps) {
 
               <p className="font-body text-body-sm text-on-primary/95 leading-relaxed">
                 Over a decade of experience in treating dental conditions and performing dental
-                procedures, caring for approximately 22,000 patients to date.
+                procedures, caring for approximately 22,000 patients (OP&apos;s) to date.
               </p>
 
               <p className="font-body text-body-sm text-on-primary/90 leading-snug pt-gutter-xs border-t border-on-primary/20">
@@ -107,7 +186,7 @@ export function HomePage({ onNavigate, onSubmitBooking }: HomePageProps) {
               </p>
 
               <div className="grid grid-cols-2 gap-gutter-sm pt-gutter-sm border-t border-on-primary/25">
-                <div className="bg-primary-container/60 rounded-md p-gutter-sm flex flex-col gap-0.5">
+                <div className="relative bg-primary-container/60 border border-on-primary/15 rounded-md p-gutter-sm flex flex-col gap-0.5 transition-all duration-200 ease-out hover:-translate-y-1.5 hover:scale-[1.04] hover:bg-primary-container/95 hover:border-on-primary/50 hover:shadow-xl hover:z-10 motion-reduce:transition-none motion-reduce:hover:transform-none">
                   <span className="font-display text-headline-md text-on-primary tabular-nums">
                     10+
                   </span>
@@ -115,66 +194,17 @@ export function HomePage({ onNavigate, onSubmitBooking }: HomePageProps) {
                     Years of experience
                   </span>
                 </div>
-                <div className="bg-primary-container/60 rounded-md p-gutter-sm flex flex-col gap-0.5">
+                <div className="relative bg-primary-container/60 border border-on-primary/15 rounded-md p-gutter-sm flex flex-col gap-0.5 transition-all duration-200 ease-out hover:-translate-y-1.5 hover:scale-[1.04] hover:bg-primary-container/95 hover:border-on-primary/50 hover:shadow-xl hover:z-10 motion-reduce:transition-none motion-reduce:hover:transform-none">
                   <span className="font-display text-headline-md text-on-primary tabular-nums">
                     22,000
                   </span>
                   <span className="font-body text-body-sm text-on-primary/90">
-                    Approximate patients treated
+                    Patients (OP&apos;s) cared for &amp; counting
                   </span>
                 </div>
               </div>
             </div>
           </div>
-        </div>
-      </section>
-
-
-      {/* Popular Treatments & Starting Fees */}
-      <section className="max-w-6xl mx-auto px-gutter-md md:px-page-margin py-gutter-xl md:py-section">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-gutter-md mb-gutter-lg md:mb-gutter-xl">
-          <div className="flex flex-col gap-gutter-xs max-w-prose">
-            <h2 className="font-headline text-headline-lg-mobile md:text-headline-lg text-on-surface text-balance">
-              Treatments &amp; services
-            </h2>
-            <p className="font-body text-body-md text-on-surface-variant text-pretty">
-              Explore general, restorative, implant, orthodontic and specialist dental services available at our clinic.
-            </p>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-md md:gap-gutter-lg items-stretch">
-          {HOMEPAGE_TREATMENTS.map((item) => (
-            <article
-              key={item.id}
-              className="h-full bg-surface-container-lowest border border-outline-variant rounded-lg p-gutter-md md:p-gutter-lg flex flex-col justify-between gap-gutter-sm md:gap-gutter-md"
-            >
-              <div className="flex flex-col gap-gutter-xs sm:gap-gutter-sm">
-                <header className="flex flex-col gap-gutter-xs">
-                  <h3 className="font-title text-title-lg text-on-surface">{item.title}</h3>
-                  <p className="font-body text-body-sm text-on-surface-variant">{item.subtitle}</p>
-                </header>
-                <p className="font-body text-body-md text-on-surface-variant">{item.description}</p>
-              </div>
-              <div className="pt-gutter-sm border-t border-outline-variant flex items-center justify-between">
-                <span className="font-body text-body-sm text-on-surface-variant">
-                  {item.durationOrVisits}
-                </span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    onNavigate(item.targetPage, {
-                      reason: item.bookingReason,
-                      scrollToForm: item.targetPage === 'booking',
-                    })
-                  }
-                  className="font-label text-label-lg text-primary hover:underline cursor-pointer"
-                >
-                  {item.actionLabel}
-                </button>
-              </div>
-            </article>
-          ))}
         </div>
       </section>
 
@@ -248,8 +278,8 @@ export function HomePage({ onNavigate, onSubmitBooking }: HomePageProps) {
           <div className="lg:col-span-6">
             <ClinicImage
               src={CLINIC_IMAGES.consultationPhoto}
-              alt="Dental consultation at Krishna Dental Clinic in Chilakaluripet"
-              fallbackLabel="Dental Consultation · Chilakaluripet"
+              alt="Ground-floor reception lounge and modern treatment room at Krishna Dental Clinic in Chilakaluripet"
+              fallbackLabel="Krishna Dental Clinic · Chilakaluripet"
               className="w-full rounded-lg border border-outline-variant object-cover aspect-[4/3]"
             />
           </div>
@@ -262,6 +292,7 @@ export function HomePage({ onNavigate, onSubmitBooking }: HomePageProps) {
       <QuickBookingModal
         isOpen={quickBookOpen}
         onClose={() => setQuickBookOpen(false)}
+        savedBookings={savedBookings}
         onSubmitBooking={onSubmitBooking}
       />
     </>

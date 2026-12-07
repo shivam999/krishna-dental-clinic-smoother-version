@@ -51,8 +51,19 @@ export function downloadAppointmentPdf(booking: BookingRequest): void {
   y += 8;
   const rows: { label: string; value: string }[] = [
     { label: 'Patient Full Name', value: booking.patientName },
-    { label: 'Mobile Number', value: booking.patientPhone },
   ];
+
+  const ageGenderValue = [
+    booking.patientAge?.trim() ? `${booking.patientAge.trim()} yrs` : '',
+    booking.patientGender?.trim(),
+  ]
+    .filter(Boolean)
+    .join(' / ');
+  if (ageGenderValue) {
+    rows.push({ label: 'Age / Gender', value: ageGenderValue });
+  }
+
+  rows.push({ label: 'Mobile Number', value: booking.patientPhone });
 
   const locationValue = [booking.patientCity?.trim(), booking.patientState?.trim()]
     .filter(Boolean)
