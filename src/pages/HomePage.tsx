@@ -80,25 +80,31 @@ export function HomePage({ onNavigate, onSubmitBooking }: HomePageProps) {
           {/* Right / Under Photo: Lead Dentist Profile & Credentials */}
           <div className="lg:col-span-4 flex flex-col items-stretch pb-gutter-lg lg:py-gutter-xl z-10">
             <div className="w-full border border-on-primary/40 bg-primary/85 rounded-lg p-gutter-md md:p-gutter-lg text-left flex flex-col gap-gutter-sm">
+              <span className="font-label text-label-md text-secondary-container uppercase tracking-wider">
+                Meet your dentist
+              </span>
+
               <div className="flex items-start gap-gutter-sm">
                 <DoctorEmblem variant="dark" className="w-9 h-9 shrink-0 mt-0.5" />
                 <div className="flex flex-col gap-0.5">
                   <h2 className="font-display text-title-lg text-on-primary leading-snug">
-                    Dr. Saravan Kumar Vemula, BDS
+                    {CLINIC_INFO.doctorFull}
                   </h2>
                   <p className="font-label text-label-lg text-secondary-container">
-                    Lead General Dentist and Bio Clear Specialist — Krishna Dental Clinic
+                    Lead General Dentist and Bio Clear Specialist — {CLINIC_INFO.clinicName}
                   </p>
                 </div>
               </div>
 
-              <div className="flex flex-col gap-gutter-xs font-body text-body-sm text-on-primary/95 leading-relaxed">
-                <p>
-                  Dr. Saravan Kumar Vemula has over a decade of experience in treating dental
-                  conditions and performing dental procedures.
-                </p>
-                <p>He has treated approximately 22,000 patients to date.</p>
-              </div>
+              <p className="font-body text-body-sm text-on-primary/95 leading-relaxed">
+                Over a decade of experience in treating dental conditions and performing dental
+                procedures, caring for approximately 22,000 patients to date.
+              </p>
+
+              <p className="font-body text-body-sm text-on-primary/90 leading-snug pt-gutter-xs border-t border-on-primary/20">
+                <span className="font-label text-secondary-container">Education:</span>{' '}
+                {CLINIC_INFO.dentalEducation}
+              </p>
 
               <div className="grid grid-cols-2 gap-gutter-sm pt-gutter-sm border-t border-on-primary/25">
                 <div className="bg-primary-container/60 rounded-md p-gutter-sm flex flex-col gap-0.5">
@@ -123,26 +129,6 @@ export function HomePage({ onNavigate, onSubmitBooking }: HomePageProps) {
         </div>
       </section>
 
-      {/* Doctor Profile */}
-      <section className="bg-surface-container-low border-y border-outline-variant py-gutter-xl md:py-section">
-        <div className="max-w-6xl mx-auto px-gutter-md md:px-page-margin grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-center">
-          <div className="lg:col-span-4 flex justify-center">
-            <ClinicImage src={CLINIC_IMAGES.doctorPortrait} alt={CLINIC_INFO.doctorFull}
-              fallbackLabel={CLINIC_INFO.doctorFull} className="w-48 sm:w-60 lg:w-full max-w-xs rounded-xl border border-outline-variant object-cover aspect-[3/4]" />
-          </div>
-          <div className="lg:col-span-8 flex flex-col gap-gutter-md">
-            <span className="font-label text-label-md text-primary uppercase tracking-wider">Meet your dentist</span>
-            <h2 className="font-headline text-headline-lg-mobile md:text-headline-lg text-on-surface">{CLINIC_INFO.doctorFull}</h2>
-            <p className="font-body text-body-md text-on-surface-variant">{CLINIC_INFO.doctorBio}</p>
-            <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-gutter-sm">
-              <div className="rounded-lg border border-outline-variant bg-surface-container-lowest p-gutter-md"><p className="font-mono text-headline-md text-primary tabular-nums">{CLINIC_INFO.doctorExperience}</p><p className="text-body-sm text-on-surface-variant">Dental care experience</p></div>
-              <div className="rounded-lg border border-outline-variant bg-surface-container-lowest p-gutter-md"><p className="font-mono text-headline-md text-primary tabular-nums">{CLINIC_INFO.patientsTreated}</p><p className="text-body-sm text-on-surface-variant">Patients treated</p></div>
-            </div>
-            <p className="text-body-sm text-on-surface-variant">Education: {CLINIC_INFO.dentalEducation}</p>
-            <button type="button" onClick={() => onNavigate('booking', { scrollToForm: true })} className="self-start px-gutter-lg py-3 rounded-full bg-primary text-on-primary font-label cursor-pointer">Book a consultation</button>
-          </div>
-        </div>
-      </section>
 
       {/* Popular Treatments & Starting Fees */}
       <section className="max-w-6xl mx-auto px-gutter-md md:px-page-margin py-gutter-xl md:py-section">
