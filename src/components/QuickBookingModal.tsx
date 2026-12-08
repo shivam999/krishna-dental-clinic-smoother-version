@@ -10,9 +10,11 @@ import {
   ChevronRight,
   Clock,
   Coffee,
+  Copy,
   Download,
   Lock,
   MapPin,
+  MessageCircle,
   Phone,
   X,
 } from 'lucide-react';
@@ -26,7 +28,13 @@ import {
   type BookingRequest,
 } from '../data/clinic';
 import { downloadAppointmentPdf } from '../utils/appointmentPdf';
+import { detectIndianStateLocal, resolveIndianState } from '../utils/indianPlaceState';
+import {
+  sendBookingWhatsAppConfirmation,
+  type WhatsAppBookingResult,
+} from '../utils/whatsappBooking';
 import { DoctorEmblem } from './DoctorEmblem';
+import { DropdownSearchBar } from './DropdownSearchBar';
 import { UpwardPopover } from './UpwardPopover';
 import { UpwardSelect } from './UpwardSelect';
 
@@ -340,6 +348,33 @@ export function QuickBookingModal({
   const [phoneInputError, setPhoneInputError] = useState<string | null>(null);
   const [patientCity, setPatientCity] = useState('');
   const [patientState, setPatientState] = useState('Andhra Pradesh');
+
+  useEffect(() => {
+    const trimmed = patientCity.trim();
+    if (trimmed.length < 2) return;
+
+    const localMatch = detectIndianStateLocal(trimmed);
+    if (localMatch) {
+      setPatientState(localMatch);
+      return;
+    }
+
+    if (trimmed.length < 3) return;
+
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      void resolveIndianState(trimmed, controller.signal).then((resolved) => {
+        if (resolved && !controller.signal.aborted) {
+          setPatientState(resolved);
+        }
+      });
+    }, 350);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [patientCity]);
   const [visitReason, setVisitReason] = useState(VISIT_REASONS[0]);
   const [customReason, setCustomReason] = useState('');
   const [reasonMenuOpen, setReasonMenuOpen] = useState(false);
@@ -354,11 +389,29 @@ export function QuickBookingModal({
   const [selectedSessionId, setSelectedSessionId] = useState<'morning' | 'afternoon' | 'evening'>('morning');
   const [sessionMenuOpen, setSessionMenuOpen] = useState(false);
   const [slotMenuOpen, setSlotMenuOpen] = useState(false);
+  const [reasonSearch, setReasonSearch] = useState('');
+  const [sessionSearch, setSessionSearch] = useState('');
+  const [slotSearch, setSlotSearch] = useState('');
   const [selectedSlotId, setSelectedSlotId] = useState<string>('');
   const [slotInputError, setSlotInputError] = useState<string | null>(null);
   const [notes, setNotes] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [confirmedBooking, setConfirmedBooking] = useState<BookingRequest | null>(null);
+  const [whatsappResult, setWhatsappResult] = useState<WhatsAppBookingResult | null>(null);
+  const [copiedPdfLink, setCopiedPdfLink] = useState(false);
+  const whatsappRequestSeqRef = useRef(0);
+
+  useEffect(() => {
+    if (!reasonMenuOpen) setReasonSearch('');
+  }, [reasonMenuOpen]);
+
+  useEffect(() => {
+    if (!sessionMenuOpen) setSessionSearch('');
+  }, [sessionMenuOpen]);
+
+  useEffect(() => {
+    if (!slotMenuOpen) setSlotSearch('');
+  }, [slotMenuOpen]);
 
   const dateFieldRef = useRef<HTMLDivElement>(null);
   const reasonFieldRef = useRef<HTMLDivElement>(null);
@@ -414,6 +467,9 @@ export function QuickBookingModal({
     setNotes('');
     setFormError(null);
     setConfirmedBooking(null);
+    whatsappRequestSeqRef.current += 1;
+    setWhatsappResult(null);
+    setCopiedPdfLink(false);
   };
 
   useEffect(() => {
@@ -1020,6 +1076,14 @@ export function QuickBookingModal({
 
     setSelectedSlotId('');
     setConfirmedBooking(created);
+
+    const reqSeq = ++whatsappRequestSeqRef.current;
+    setWhatsappResult(null);
+    setCopiedPdfLink(false);
+    void sendBookingWhatsAppConfirmation(created).then((result) => {
+      if (whatsappRequestSeqRef.current !== reqSeq) return;
+      setWhatsappResult(result);
+    });
   };
 
   const modalContent = (
@@ -1150,6 +1214,46 @@ export function QuickBookingModal({
                 <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>Download PDF</span>
               </button>
+              {whatsappResult && (
+                <a
+                  href={whatsappResult.whatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={
+                    whatsappResult.sent
+                      ? 'inline-flex items-center justify-center gap-gutter-xs px-gutter-lg py-2.5 rounded-full border border-outline-variant bg-surface-container-lowest text-on-surface hover:border-primary hover:text-primary font-label text-label-lg transition-colors whitespace-nowrap'
+                      : 'inline-flex items-center justify-center gap-gutter-xs px-gutter-lg py-2.5 rounded-full bg-[#128C7E] hover:bg-[#0F766A] text-white font-label text-label-lg transition-colors whitespace-nowrap'
+                  }
+                >
+                  <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>{whatsappResult.sent ? 'Open in WhatsApp' : 'Send on WhatsApp'}</span>
+                </a>
+              )}
+              {whatsappResult?.pdfDownloadUrl && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!whatsappResult.pdfDownloadUrl || !navigator.clipboard) return;
+                    void navigator.clipboard.writeText(whatsappResult.pdfDownloadUrl).then(() => {
+                      setCopiedPdfLink(true);
+                      window.setTimeout(() => setCopiedPdfLink(false), 2500);
+                    });
+                  }}
+                  className="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-2.5 rounded-full border border-outline-variant bg-surface-container-lowest text-on-surface-variant hover:border-primary hover:text-primary font-label text-label-lg transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  {copiedPdfLink ? (
+                    <>
+                      <Check className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
+                      <span>PDF Link Copied</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>Copy PDF Link</span>
+                    </>
+                  )}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={resetForm}
@@ -1306,6 +1410,8 @@ export function QuickBookingModal({
                 <UpwardSelect
                   id="quick-patient-state"
                   ariaLabel="Select state"
+                  searchable
+                  searchPlaceholder="Type to filter state..."
                   value={patientState}
                   options={INDIAN_STATES}
                   onChange={setPatientState}
@@ -1370,44 +1476,79 @@ export function QuickBookingModal({
                     id="quick-visit-reason-listbox"
                     role="listbox"
                     ariaLabel="Select reason for visit"
-                    maxHeight={240}
+                    maxHeight={290}
                   >
-                    <div
-                      ref={reasonListRef}
-                      className="overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-outline-variant hover:[&::-webkit-scrollbar-thumb]:bg-outline p-1.5 flex flex-col gap-0.5"
-                    >
-                      {VISIT_REASONS.map((reason) => {
-                        const isSelected = visitReason === reason;
-                        return (
-                          <button
-                            key={reason}
-                            ref={isSelected ? selectedReasonOptionRef : undefined}
-                            type="button"
-                            role="option"
-                            aria-selected={isSelected}
-                            onClick={() => {
-                              setVisitReason(reason);
-                              if (reason !== OTHER_VISIT_REASON) setCustomReason('');
+                    {(() => {
+                      const q = reasonSearch.trim().toLowerCase();
+                      const filteredReasons = q
+                        ? [
+                            ...VISIT_REASONS.filter((r) => r.toLowerCase().startsWith(q)),
+                            ...VISIT_REASONS.filter(
+                              (r) => !r.toLowerCase().startsWith(q) && r.toLowerCase().includes(q),
+                            ),
+                          ]
+                        : VISIT_REASONS;
+
+                      return (
+                        <>
+                          <DropdownSearchBar
+                            open={reasonMenuOpen}
+                            value={reasonSearch}
+                            onChange={setReasonSearch}
+                            placeholder="Type to filter reason..."
+                            onEnter={() => {
+                              if (filteredReasons.length === 0) return;
+                              const first = filteredReasons[0];
+                              setVisitReason(first);
+                              if (first !== OTHER_VISIT_REASON) setCustomReason('');
                               setReasonMenuOpen(false);
                             }}
-                            className={`ios-picker-option w-full rounded-xl px-3.5 py-2.5 text-left font-body text-body-md flex items-center justify-between gap-gutter-sm transition-colors duration-150 cursor-pointer ${
-                              isSelected
-                                ? 'bg-surface-variant text-primary font-medium'
-                                : 'text-on-surface hover:bg-surface-variant/70'
-                            }`}
+                          />
+                          <div
+                            ref={reasonListRef}
+                            className="flex-1 min-h-0 overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-outline-variant hover:[&::-webkit-scrollbar-thumb]:bg-outline p-1.5 flex flex-col gap-0.5"
                           >
-                            <span className="leading-snug">{reason}</span>
-                            {isSelected && (
-                              <Check
-                                className="w-4 h-4 text-primary shrink-0"
-                                strokeWidth={2.5}
-                                aria-hidden="true"
-                              />
+                            {filteredReasons.length === 0 ? (
+                              <div className="px-3.5 py-3 text-center font-body text-body-sm text-on-surface-variant">
+                                No matching reasons
+                              </div>
+                            ) : (
+                              filteredReasons.map((reason) => {
+                                const isSelected = visitReason === reason;
+                                return (
+                                  <button
+                                    key={reason}
+                                    ref={isSelected ? selectedReasonOptionRef : undefined}
+                                    type="button"
+                                    role="option"
+                                    aria-selected={isSelected}
+                                    onClick={() => {
+                                      setVisitReason(reason);
+                                      if (reason !== OTHER_VISIT_REASON) setCustomReason('');
+                                      setReasonMenuOpen(false);
+                                    }}
+                                    className={`ios-picker-option w-full rounded-xl px-3.5 py-2.5 text-left font-body text-body-md flex items-center justify-between gap-gutter-sm transition-colors duration-150 cursor-pointer ${
+                                      isSelected
+                                        ? 'bg-surface-variant text-primary font-medium'
+                                        : 'text-on-surface hover:bg-surface-variant/70'
+                                    }`}
+                                  >
+                                    <span className="leading-snug">{reason}</span>
+                                    {isSelected && (
+                                      <Check
+                                        className="w-4 h-4 text-primary shrink-0"
+                                        strokeWidth={2.5}
+                                        aria-hidden="true"
+                                      />
+                                    )}
+                                  </button>
+                                );
+                              })
                             )}
-                          </button>
-                        );
-                      })}
-                    </div>
+                          </div>
+                        </>
+                      );
+                    })()}
                   </UpwardPopover>
                 </div>
                 {visitReason === OTHER_VISIT_REASON && (
@@ -1632,101 +1773,147 @@ export function QuickBookingModal({
                       id="quick-visit-session-listbox"
                       role="listbox"
                       ariaLabel="Select appointment session"
-                      maxHeight={300}
+                      maxHeight={340}
                     >
-                      <div className="p-1.5 flex flex-col gap-0.5 overflow-y-auto">
-                        {(['morning', 'afternoon', 'evening'] as const).map((sessionKey) => {
-                          const group = sessionGroups.find((g) => g.id === sessionKey);
-                          const isSundayClosedEvening = !group && sessionKey === 'evening';
-                          const openCount = group
-                            ? group.slots.filter((slot) => !isSlotBooked(slot) && !isSlotPassed(slot))
-                                .length
-                            : 0;
-                          const allPassed = Boolean(group && isSessionPassed(group));
-                          const isSelected = activeSessionGroup.id === sessionKey;
-                          const labelTitle =
-                            sessionKey === 'morning'
-                              ? 'Morning'
-                              : sessionKey === 'afternoon'
-                                ? 'Afternoon'
-                                : 'Evening';
+                      {(() => {
+                        const q = sessionSearch.trim().toLowerCase();
+                        const allSessionKeys = ['morning', 'afternoon', 'evening'] as const;
+                        const filteredSessions = q
+                          ? allSessionKeys.filter((sessionKey) => {
+                              const group = sessionGroups.find((g) => g.id === sessionKey);
+                              const labelTitle =
+                                sessionKey === 'morning'
+                                  ? 'Morning'
+                                  : sessionKey === 'afternoon'
+                                    ? 'Afternoon'
+                                    : 'Evening';
+                              const hours = group ? group.hoursLabel : 'Closed on Sundays';
+                              return `${labelTitle} ${hours}`.toLowerCase().includes(q);
+                            })
+                          : allSessionKeys;
 
-                          return (
-                            <div key={sessionKey} className="flex flex-col gap-0.5">
-                              <button
-                                type="button"
-                                role="option"
-                                disabled={isSundayClosedEvening}
-                                aria-selected={isSelected}
-                                onClick={() => {
-                                  if (isSundayClosedEvening) return;
-                                  setSelectedSessionId(sessionKey);
-                                  setSelectedSlotId('');
-                                  setSlotInputError(null);
-                                  setFormError(null);
-                                  setSessionMenuOpen(false);
-                                }}
-                                className={`ios-picker-option w-full rounded-xl px-3.5 py-2.5 text-left flex items-center justify-between gap-gutter-sm transition-colors duration-150 ${
-                                  isSundayClosedEvening
-                                    ? 'text-outline opacity-60 cursor-not-allowed'
-                                    : isSelected
-                                      ? 'bg-surface-variant text-primary font-medium cursor-pointer'
-                                      : allPassed
-                                        ? 'text-on-surface-variant opacity-75 hover:bg-surface-variant/50 cursor-pointer'
-                                        : 'text-on-surface hover:bg-surface-variant/70 cursor-pointer'
-                                }`}
-                              >
-                                <span className="flex flex-col gap-0.5 min-w-0">
-                                  <span className="font-body text-body-md leading-snug">
-                                    {labelTitle}
-                                  </span>
-                                  <span className="font-mono text-label-sm text-on-surface-variant tabular-nums">
-                                    {group ? group.hoursLabel : 'Closed on Sundays'}
-                                  </span>
-                                </span>
-                                <span className="inline-flex items-center gap-1.5 shrink-0">
-                                  {group && (
-                                    <span
-                                      className={`font-label text-label-sm tabular-nums ${
-                                        openCount > 0
-                                          ? 'text-primary'
-                                          : allPassed
-                                            ? 'text-outline'
-                                            : 'text-error'
-                                      }`}
-                                    >
-                                      {openCount > 0
-                                        ? `${openCount} open`
-                                        : allPassed
-                                          ? 'Passed'
-                                          : 'Full'}
-                                    </span>
-                                  )}
-                                  {isSelected && (
-                                    <Check
-                                      className="w-4 h-4 text-primary shrink-0"
-                                      strokeWidth={2.5}
-                                      aria-hidden="true"
-                                    />
-                                  )}
-                                </span>
-                              </button>
-
-                              {sessionKey === 'morning' && (
-                                <div className="mx-1.5 my-0.5 rounded-lg border border-dashed border-secondary/40 bg-secondary-container/60 px-2.5 py-1.5 flex items-center justify-between gap-2 text-on-secondary-container">
-                                  <span className="inline-flex items-center gap-1.5 font-label text-label-sm">
-                                    <Coffee className="w-3.5 h-3.5 text-secondary shrink-0" aria-hidden="true" />
-                                    <span>Lunch Break</span>
-                                  </span>
-                                  <span className="font-mono text-label-sm tabular-nums">
-                                    1:00 PM – 2:00 PM
-                                  </span>
+                        return (
+                          <>
+                            <DropdownSearchBar
+                              open={sessionMenuOpen}
+                              value={sessionSearch}
+                              onChange={setSessionSearch}
+                              placeholder="Type to filter session..."
+                              onEnter={() => {
+                                const firstEnabled = filteredSessions.find((sessionKey) => {
+                                  const group = sessionGroups.find((g) => g.id === sessionKey);
+                                  return !(!group && sessionKey === 'evening');
+                                });
+                                if (!firstEnabled) return;
+                                setSelectedSessionId(firstEnabled);
+                                setSelectedSlotId('');
+                                setSlotInputError(null);
+                                setFormError(null);
+                                setSessionMenuOpen(false);
+                              }}
+                            />
+                            <div className="flex-1 min-h-0 p-1.5 flex flex-col gap-0.5 overflow-y-auto">
+                              {filteredSessions.length === 0 ? (
+                                <div className="px-3.5 py-3 text-center font-body text-body-sm text-on-surface-variant">
+                                  No matching sessions
                                 </div>
+                              ) : (
+                                filteredSessions.map((sessionKey) => {
+                                  const group = sessionGroups.find((g) => g.id === sessionKey);
+                                  const isSundayClosedEvening = !group && sessionKey === 'evening';
+                                  const openCount = group
+                                    ? group.slots.filter((slot) => !isSlotBooked(slot) && !isSlotPassed(slot))
+                                        .length
+                                    : 0;
+                                  const allPassed = Boolean(group && isSessionPassed(group));
+                                  const isSelected = activeSessionGroup.id === sessionKey;
+                                  const labelTitle =
+                                    sessionKey === 'morning'
+                                      ? 'Morning'
+                                      : sessionKey === 'afternoon'
+                                        ? 'Afternoon'
+                                        : 'Evening';
+
+                                  return (
+                                    <div key={sessionKey} className="flex flex-col gap-0.5">
+                                      <button
+                                        type="button"
+                                        role="option"
+                                        disabled={isSundayClosedEvening}
+                                        aria-selected={isSelected}
+                                        onClick={() => {
+                                          if (isSundayClosedEvening) return;
+                                          setSelectedSessionId(sessionKey);
+                                          setSelectedSlotId('');
+                                          setSlotInputError(null);
+                                          setFormError(null);
+                                          setSessionMenuOpen(false);
+                                        }}
+                                        className={`ios-picker-option w-full rounded-xl px-3.5 py-2.5 text-left flex items-center justify-between gap-gutter-sm transition-colors duration-150 ${
+                                          isSundayClosedEvening
+                                            ? 'text-outline opacity-60 cursor-not-allowed'
+                                            : isSelected
+                                              ? 'bg-surface-variant text-primary font-medium cursor-pointer'
+                                              : allPassed
+                                                ? 'text-on-surface-variant opacity-75 hover:bg-surface-variant/50 cursor-pointer'
+                                                : 'text-on-surface hover:bg-surface-variant/70 cursor-pointer'
+                                        }`}
+                                      >
+                                        <span className="flex flex-col gap-0.5 min-w-0">
+                                          <span className="font-body text-body-md leading-snug">
+                                            {labelTitle}
+                                          </span>
+                                          <span className="font-mono text-label-sm text-on-surface-variant tabular-nums">
+                                            {group ? group.hoursLabel : 'Closed on Sundays'}
+                                          </span>
+                                        </span>
+                                        <span className="inline-flex items-center gap-1.5 shrink-0">
+                                          {group && (
+                                            <span
+                                              className={`font-label text-label-sm tabular-nums ${
+                                                openCount > 0
+                                                  ? 'text-primary'
+                                                  : allPassed
+                                                    ? 'text-outline'
+                                                    : 'text-error'
+                                              }`}
+                                            >
+                                              {openCount > 0
+                                                ? `${openCount} open`
+                                                : allPassed
+                                                  ? 'Passed'
+                                                  : 'Full'}
+                                            </span>
+                                          )}
+                                          {isSelected && (
+                                            <Check
+                                              className="w-4 h-4 text-primary shrink-0"
+                                              strokeWidth={2.5}
+                                              aria-hidden="true"
+                                            />
+                                          )}
+                                        </span>
+                                      </button>
+
+                                      {!q && sessionKey === 'morning' && (
+                                        <div className="mx-1.5 my-0.5 rounded-lg border border-dashed border-secondary/40 bg-secondary-container/60 px-2.5 py-1.5 flex items-center justify-between gap-2 text-on-secondary-container">
+                                          <span className="inline-flex items-center gap-1.5 font-label text-label-sm">
+                                            <Coffee className="w-3.5 h-3.5 text-secondary shrink-0" aria-hidden="true" />
+                                            <span>Lunch Break</span>
+                                          </span>
+                                          <span className="font-mono text-label-sm tabular-nums">
+                                            1:00 PM – 2:00 PM
+                                          </span>
+                                        </div>
+                                      )}
+                                    </div>
+                                  );
+                                })
                               )}
                             </div>
-                          );
-                        })}
-                      </div>
+                          </>
+                        );
+                      })()}
                     </UpwardPopover>
                   </div>
                 </div>
@@ -1794,72 +1981,114 @@ export function QuickBookingModal({
                       id="quick-visit-time-listbox"
                       role="listbox"
                       ariaLabel="Select available 30-minute time slot"
-                      maxHeight={260}
+                      maxHeight={300}
                     >
-                      <div className="overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-outline-variant hover:[&::-webkit-scrollbar-thumb]:bg-outline p-1.5 flex flex-col gap-0.5">
-                        {activeSessionGroup.slots.map((slot) => {
-                          const passed = !isInvalidDateWindow && isSlotPassed(slot);
-                          const booked = !isInvalidDateWindow && !passed && isSlotBooked(slot);
-                          const disabled = isInvalidDateWindow || booked || passed;
-                          const isSelected = !disabled && selectedSlotId === slot.id;
+                      {(() => {
+                        const q = slotSearch.trim().toLowerCase();
+                        const filteredSlots = q
+                          ? activeSessionGroup.slots.filter((slot) => {
+                              const passed = !isInvalidDateWindow && isSlotPassed(slot);
+                              const booked = !isInvalidDateWindow && !passed && isSlotBooked(slot);
+                              const statusText = booked ? 'booked' : passed ? 'passed' : 'available';
+                              return `${slot.rangeLabel} ${slot.id} ${statusText}`
+                                .toLowerCase()
+                                .includes(q);
+                            })
+                          : activeSessionGroup.slots;
 
-                          return (
-                            <button
-                              key={slot.id}
-                              type="button"
-                              role="option"
-                              disabled={disabled}
-                              aria-selected={isSelected}
-                              onClick={() => {
-                                if (disabled) return;
-                                setSelectedSlotId(slot.id);
+                        return (
+                          <>
+                            <DropdownSearchBar
+                              open={slotMenuOpen}
+                              value={slotSearch}
+                              onChange={setSlotSearch}
+                              placeholder="Type to filter time (e.g. 10:30)..."
+                              onEnter={() => {
+                                const firstAvailable = filteredSlots.find((slot) => {
+                                  const passed = !isInvalidDateWindow && isSlotPassed(slot);
+                                  const booked = !isInvalidDateWindow && !passed && isSlotBooked(slot);
+                                  return !(isInvalidDateWindow || booked || passed);
+                                });
+                                if (!firstAvailable) return;
+                                setSelectedSlotId(firstAvailable.id);
                                 setSlotInputError(null);
                                 setFormError(null);
                                 setSlotMenuOpen(false);
                               }}
-                              className={`ios-picker-option w-full rounded-xl px-3.5 py-2.5 text-left flex items-center justify-between gap-gutter-sm transition-colors duration-150 ${
-                                isSelected
-                                  ? 'bg-surface-variant text-primary font-medium cursor-pointer'
-                                  : booked
-                                    ? 'bg-surface-container-low/80 text-on-surface-variant/75 cursor-not-allowed'
-                                    : passed
-                                      ? 'text-outline opacity-60 cursor-not-allowed'
-                                      : 'text-on-surface hover:bg-surface-variant/70 cursor-pointer'
-                              }`}
-                            >
-                              <span
-                                className={`font-mono text-mono-md tabular-nums ${
-                                  booked ? 'line-through' : ''
-                                }`}
-                              >
-                                {slot.rangeLabel}
-                              </span>
-                              <span className="inline-flex items-center gap-1.5 shrink-0">
-                                {booked ? (
-                                  <span className="inline-flex items-center gap-1 font-label text-label-sm text-error">
-                                    <Lock className="w-3 h-3 shrink-0" aria-hidden="true" />
-                                    <span>Booked</span>
-                                  </span>
-                                ) : passed ? (
-                                  <span className="font-label text-label-sm text-outline">
-                                    Passed
-                                  </span>
-                                ) : isSelected ? (
-                                  <Check
-                                    className="w-4 h-4 text-primary shrink-0"
-                                    strokeWidth={2.5}
-                                    aria-hidden="true"
-                                  />
-                                ) : (
-                                  <span className="font-label text-label-sm text-primary">
-                                    Available
-                                  </span>
-                                )}
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
+                            />
+                            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-outline-variant hover:[&::-webkit-scrollbar-thumb]:bg-outline p-1.5 flex flex-col gap-0.5">
+                              {filteredSlots.length === 0 ? (
+                                <div className="px-3.5 py-3 text-center font-body text-body-sm text-on-surface-variant">
+                                  No matching time slots
+                                </div>
+                              ) : (
+                                filteredSlots.map((slot) => {
+                                  const passed = !isInvalidDateWindow && isSlotPassed(slot);
+                                  const booked = !isInvalidDateWindow && !passed && isSlotBooked(slot);
+                                  const disabled = isInvalidDateWindow || booked || passed;
+                                  const isSelected = !disabled && selectedSlotId === slot.id;
+
+                                  return (
+                                    <button
+                                      key={slot.id}
+                                      type="button"
+                                      role="option"
+                                      disabled={disabled}
+                                      aria-selected={isSelected}
+                                      onClick={() => {
+                                        if (disabled) return;
+                                        setSelectedSlotId(slot.id);
+                                        setSlotInputError(null);
+                                        setFormError(null);
+                                        setSlotMenuOpen(false);
+                                      }}
+                                      className={`ios-picker-option w-full rounded-xl px-3.5 py-2.5 text-left flex items-center justify-between gap-gutter-sm transition-colors duration-150 ${
+                                        isSelected
+                                          ? 'bg-surface-variant text-primary font-medium cursor-pointer'
+                                          : booked
+                                            ? 'bg-surface-container-low/80 text-on-surface-variant/75 cursor-not-allowed'
+                                            : passed
+                                              ? 'text-outline opacity-60 cursor-not-allowed'
+                                              : 'text-on-surface hover:bg-surface-variant/70 cursor-pointer'
+                                      }`}
+                                    >
+                                      <span
+                                        className={`font-mono text-mono-md tabular-nums ${
+                                          booked ? 'line-through' : ''
+                                        }`}
+                                      >
+                                        {slot.rangeLabel}
+                                      </span>
+                                      <span className="inline-flex items-center gap-1.5 shrink-0">
+                                        {booked ? (
+                                          <span className="inline-flex items-center gap-1 font-label text-label-sm text-error">
+                                            <Lock className="w-3 h-3 shrink-0" aria-hidden="true" />
+                                            <span>Booked</span>
+                                          </span>
+                                        ) : passed ? (
+                                          <span className="font-label text-label-sm text-outline">
+                                            Passed
+                                          </span>
+                                        ) : isSelected ? (
+                                          <Check
+                                            className="w-4 h-4 text-primary shrink-0"
+                                            strokeWidth={2.5}
+                                            aria-hidden="true"
+                                          />
+                                        ) : (
+                                          <span className="font-label text-label-sm text-primary">
+                                            Available
+                                          </span>
+                                        )}
+                                      </span>
+                                    </button>
+                                  );
+                                })
+                              )}
+                            </div>
+                          </>
+                        );
+                      })()}
                     </UpwardPopover>
                   </div>
                 </div>

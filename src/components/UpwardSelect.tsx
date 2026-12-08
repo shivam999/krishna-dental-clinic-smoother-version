@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { Check, ChevronDown } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Check, ChevronDown, Search, X } from 'lucide-react';
 import { UpwardPopover } from './UpwardPopover';
 
 interface UpwardSelectOption {
@@ -14,6 +14,8 @@ interface UpwardSelectProps {
   onChange: (value: string) => void;
   placeholder?: string;
   invalid?: boolean;
+  searchable?: boolean;
+  searchPlaceholder?: string;
   ariaLabel?: string;
   onDismissOutside?: () => void;
   className?: string;
@@ -26,27 +28,70 @@ export function UpwardSelect({
   onChange,
   placeholder,
   invalid = false,
+  searchable = true,
+  searchPlaceholder = 'Type to filter...',
   ariaLabel,
   onDismissOutside,
   className = '',
 }: UpwardSelectProps) {
   const [open, setOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [highlightedIndex, setHighlightedIndex] = useState(-1);
   const triggerWrapRef = useRef<HTMLDivElement>(null);
+  const triggerBtnRef = useRef<HTMLButtonElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const selectedOptionRef = useRef<HTMLButtonElement>(null);
+  const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const listboxId = `${id}-listbox`;
 
-  const normalizedOptions: UpwardSelectOption[] = options.map((opt) =>
-    typeof opt === 'string' ? { value: opt, label: opt } : opt,
+  const normalizedOptions: UpwardSelectOption[] = useMemo(
+    () =>
+      options.map((opt) =>
+        typeof opt === 'string' ? { value: opt, label: opt } : opt,
+      ),
+    [options],
   );
+
+  const filteredOptions: UpwardSelectOption[] = useMemo(() => {
+    if (!searchable) return normalizedOptions;
+    const query = searchQuery.trim().toLowerCase();
+    if (!query) return normalizedOptions;
+
+    const startsWithMatches: UpwardSelectOption[] = [];
+    const containsMatches: UpwardSelectOption[] = [];
+
+    for (const opt of normalizedOptions) {
+      const lower = opt.label.toLowerCase();
+      if (lower.startsWith(query)) {
+        startsWithMatches.push(opt);
+      } else if (lower.includes(query)) {
+        containsMatches.push(opt);
+      }
+    }
+
+    return [...startsWithMatches, ...containsMatches];
+  }, [normalizedOptions, searchable, searchQuery]);
 
   const matchedOption = normalizedOptions.find((opt) => opt.value === value);
   const hasSelection = Boolean(matchedOption || value);
   const selectedLabel = matchedOption?.label ?? (value || placeholder || 'Select');
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setSearchQuery('');
+      setHighlightedIndex(-1);
+      return;
+    }
 
     const rafId = window.requestAnimationFrame(() => {
+      if (searchable) {
+        const isCoarsePointer =
+          typeof window.matchMedia === 'function' &&
+          window.matchMedia('(pointer: coarse)').matches;
+        if (!isCoarsePointer) {
+          searchInputRef.current?.focus({ preventScroll: true });
+        }
+      }
       selectedOptionRef.current?.scrollIntoView({ block: 'nearest' });
     });
 
@@ -79,6 +124,24 @@ export function UpwardSelect({
       if (event.key === 'Escape') {
         event.stopPropagation();
         setOpen(false);
+        triggerBtnRef.current?.focus({ preventScroll: true });
+        return;
+      }
+
+      // If searchable and user starts typing directly while dropdown is open (even before focusing input),
+      // capture printable characters into the filter input automatically.
+      if (
+        searchable &&
+        document.activeElement !== searchInputRef.current &&
+        event.key.length === 1 &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey
+      ) {
+        event.preventDefault();
+        setSearchQuery((prev) => prev + event.key);
+        setHighlightedIndex(0);
+        searchInputRef.current?.focus({ preventScroll: true });
       }
     };
 
@@ -98,11 +161,23 @@ export function UpwardSelect({
       document.removeEventListener('keydown', handleKeyDown, true);
       window.removeEventListener('blur', handleWindowBlur);
     };
-  }, [open, listboxId, onDismissOutside]);
+  }, [open, listboxId, onDismissOutside, searchable]);
+
+  useEffect(() => {
+    if (!open || highlightedIndex < 0) return;
+    optionRefs.current[highlightedIndex]?.scrollIntoView({ block: 'nearest' });
+  }, [open, highlightedIndex]);
+
+  const handleSelectOption = (nextValue: string) => {
+    onChange(nextValue);
+    setOpen(false);
+    triggerBtnRef.current?.focus({ preventScroll: true });
+  };
 
   return (
     <div ref={triggerWrapRef} className="relative">
       <button
+        ref={triggerBtnRef}
         id={id}
         type="button"
         aria-label={ariaLabel}
@@ -152,39 +227,111 @@ export function UpwardSelect({
         id={listboxId}
         role="listbox"
         ariaLabel={ariaLabel}
-        maxHeight={240}
+        maxHeight={searchable ? 290 : 240}
       >
-        <div className="overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-outline-variant hover:[&::-webkit-scrollbar-thumb]:bg-outline p-1.5 flex flex-col gap-0.5">
-          {normalizedOptions.map((opt) => {
-            const isSelected = opt.value === value;
-            return (
-              <button
-                key={opt.value}
-                ref={isSelected ? selectedOptionRef : undefined}
-                type="button"
-                role="option"
-                aria-selected={isSelected}
-                onClick={() => {
-                  onChange(opt.value);
-                  setOpen(false);
+        {searchable && (
+          <div className="shrink-0 p-1.5 border-b border-outline-variant/80 bg-surface-container-lowest">
+            <div className="relative flex items-center">
+              <Search
+                className="w-3.5 h-3.5 absolute left-2.5 text-on-surface-variant pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                ref={searchInputRef}
+                type="text"
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setHighlightedIndex(e.target.value.trim() ? 0 : -1);
                 }}
-                className={`ios-picker-option w-full rounded-xl px-3.5 py-2.5 text-left font-body text-body-md flex items-center justify-between gap-gutter-sm transition-colors duration-150 cursor-pointer ${
-                  isSelected
-                    ? 'bg-surface-variant text-primary font-medium'
-                    : 'text-on-surface hover:bg-surface-variant/70'
-                }`}
-              >
-                <span className="leading-snug">{opt.label}</span>
-                {isSelected && (
-                  <Check
-                    className="w-4 h-4 text-primary shrink-0"
-                    strokeWidth={2.5}
-                    aria-hidden="true"
-                  />
-                )}
-              </button>
-            );
-          })}
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    if (filteredOptions.length === 0) return;
+                    setHighlightedIndex((prev) =>
+                      prev < 0 ? 0 : (prev + 1) % filteredOptions.length,
+                    );
+                  } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    if (filteredOptions.length === 0) return;
+                    setHighlightedIndex((prev) =>
+                      prev <= 0 ? filteredOptions.length - 1 : prev - 1,
+                    );
+                  } else if (e.key === 'Enter') {
+                    e.preventDefault();
+                    if (filteredOptions.length === 0) return;
+                    const targetIdx =
+                      highlightedIndex >= 0 && highlightedIndex < filteredOptions.length
+                        ? highlightedIndex
+                        : 0;
+                    handleSelectOption(filteredOptions[targetIdx].value);
+                  }
+                }}
+                placeholder={searchPlaceholder}
+                aria-label={searchPlaceholder}
+                autoComplete="off"
+                spellCheck={false}
+                className="w-full rounded-xl border border-outline-variant bg-surface-container-low/70 pl-8 pr-7 py-1.5 font-body text-body-sm text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:border-primary focus:bg-surface-container-lowest"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  aria-label="Clear filter"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setHighlightedIndex(-1);
+                    searchInputRef.current?.focus({ preventScroll: true });
+                  }}
+                  className="absolute right-2 p-0.5 rounded-full text-on-surface-variant hover:text-on-surface cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-outline-variant hover:[&::-webkit-scrollbar-thumb]:bg-outline p-1.5 flex flex-col gap-0.5">
+          {filteredOptions.length === 0 ? (
+            <div className="px-3.5 py-3 text-center font-body text-body-sm text-on-surface-variant">
+              No matching results
+            </div>
+          ) : (
+            filteredOptions.map((opt, idx) => {
+              const isSelected = opt.value === value;
+              const isHighlighted = idx === highlightedIndex;
+              return (
+                <button
+                  key={opt.value}
+                  ref={(el) => {
+                    optionRefs.current[idx] = el;
+                    if (isSelected) selectedOptionRef.current = el;
+                  }}
+                  type="button"
+                  role="option"
+                  aria-selected={isSelected}
+                  onMouseEnter={() => setHighlightedIndex(idx)}
+                  onClick={() => handleSelectOption(opt.value)}
+                  className={`ios-picker-option w-full rounded-xl px-3.5 py-2.5 text-left font-body text-body-md flex items-center justify-between gap-gutter-sm transition-colors duration-150 cursor-pointer ${
+                    isSelected
+                      ? 'bg-surface-variant text-primary font-medium'
+                      : isHighlighted
+                        ? 'bg-surface-variant/75 text-on-surface'
+                        : 'text-on-surface hover:bg-surface-variant/70'
+                  }`}
+                >
+                  <span className="leading-snug">{opt.label}</span>
+                  {isSelected && (
+                    <Check
+                      className="w-4 h-4 text-primary shrink-0"
+                      strokeWidth={2.5}
+                      aria-hidden="true"
+                    />
+                  )}
+                </button>
+              );
+            })
+          )}
         </div>
       </UpwardPopover>
     </div>

@@ -349,6 +349,7 @@ export function ShoutOutPage({
                 <UpwardSelect
                   id="shoutout-treatment"
                   ariaLabel="Select treatment received"
+                  searchPlaceholder="Type to filter treatment..."
                   value={String(treatmentIndex)}
                   options={TREATMENT_OPTIONS.map((opt, idx) => ({
                     value: String(idx),
