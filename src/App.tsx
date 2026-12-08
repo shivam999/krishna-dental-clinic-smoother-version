@@ -10,6 +10,7 @@ import {
 } from './data/clinic';
 import { HomePage } from './pages/HomePage';
 import { createServerBooking, type CreateServerBookingResponse } from './utils/bookingsApi';
+import { installGlobalButtonPressEffect } from './utils/globalButtonPress';
 
 const AwardsPage = lazy(() =>
   import('./pages/AwardsPage').then((m) => ({ default: m.AwardsPage })),
@@ -100,6 +101,10 @@ export default function App() {
   const [appreciatedIds, setAppreciatedIds] = useState<string[]>(readStoredAppreciatedIds);
   const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
   const internalNavigationRef = useRef(false);
+
+  useEffect(() => {
+    return installGlobalButtonPressEffect();
+  }, []);
 
   useEffect(() => {
     const handleQuotaExceeded = () => setMapsQuotaExceeded(true);

@@ -1,17 +1,24 @@
 import { Calendar } from 'lucide-react';
-import { CLINIC_INFO, type PageRoute } from '../data/clinic';
+import { CLINIC_INFO, getValidSocialLinks, type PageRoute } from '../data/clinic';
 import { VISION_CLOSING, VISION_POSITIONING } from '../data/vision';
 import { DoctorEmblem } from './DoctorEmblem';
+import { SocialLinks } from './SocialLinks';
 
 interface FooterProps {
   onNavigate: (page: PageRoute, options?: { reason?: string; scrollToForm?: boolean }) => void;
 }
 
 export function Footer({ onNavigate }: FooterProps) {
+  const hasSocialLinks = getValidSocialLinks().length > 0;
+
   return (
     <footer className="bg-surface-container-low border-t border-outline-variant">
-      <div className="max-w-6xl mx-auto pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] md:px-page-margin py-gutter-lg md:py-gutter-xl grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-gutter-lg md:gap-gutter-xl">
-        <div className="flex flex-col gap-gutter-xs sm:gap-gutter-sm sm:col-span-2 md:col-span-1">
+      <div
+        className={`max-w-6xl mx-auto pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] md:px-page-margin py-gutter-lg md:py-gutter-xl grid grid-cols-1 sm:grid-cols-2 ${
+          hasSocialLinks ? 'lg:grid-cols-[1.35fr_1fr_0.9fr_0.85fr]' : 'md:grid-cols-3'
+        } gap-gutter-lg md:gap-gutter-xl`}
+      >
+        <div className="flex flex-col gap-gutter-xs sm:gap-gutter-sm sm:col-span-2 lg:col-span-1">
           {/* Clinic Signboard Card with Official Teal-Matched Hospital Emblem */}
           <div
             role="img"
@@ -73,6 +80,15 @@ export function Footer({ onNavigate }: FooterProps) {
               Alt: {CLINIC_INFO.alternatePhoneDisplay}
             </a>
           </div>
+          <div className="pt-gutter-sm flex flex-col gap-0.5">
+            <span className="font-label text-label-md text-on-surface-variant">Email us</span>
+            <a
+              href="mailto:krishnadentalclinic91@gmail.com"
+              className="font-body text-body-sm text-primary-container hover:underline break-all w-fit"
+            >
+              krishnadentalclinic91@gmail.com
+            </a>
+          </div>
         </div>
 
         <div className="flex flex-col gap-0.5 items-start">
@@ -120,6 +136,13 @@ export function Footer({ onNavigate }: FooterProps) {
             Book an Appointment
           </button>
         </div>
+
+        {hasSocialLinks && (
+          <div className="flex flex-col gap-gutter-sm items-start">
+            <span className="font-title text-title-md text-on-surface">Follow us</span>
+            <SocialLinks variant="light" />
+          </div>
+        )}
       </div>
 
       {/* Bottom Closing Commitment Band */}

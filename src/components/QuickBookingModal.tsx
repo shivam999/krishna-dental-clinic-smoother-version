@@ -31,10 +31,12 @@ export function QuickBookingModal({
   onSubmitBooking,
 }: QuickBookingModalProps) {
   const [isConfirmed, setIsConfirmed] = useState(false);
+  const [isClosingPressed, setIsClosingPressed] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
   const nameInputRef = useRef<HTMLInputElement>(null);
   const previousActiveElementRef = useRef<HTMLElement | null>(null);
   const submenuDismissedRef = useRef(false);
+  const closeTimerRef = useRef<number | null>(null);
 
   const handleSubmenuDismissed = useCallback(() => {
     submenuDismissedRef.current = true;
@@ -47,10 +49,25 @@ export function QuickBookingModal({
     setIsConfirmed(Boolean(confirmed));
   }, []);
 
+  const handleCloseButtonClick = useCallback(() => {
+    if (isClosingPressed) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      onClose();
+      return;
+    }
+    setIsClosingPressed(true);
+    closeTimerRef.current = window.setTimeout(() => {
+      closeTimerRef.current = null;
+      setIsClosingPressed(false);
+      onClose();
+    }, 290);
+  }, [isClosingPressed, onClose]);
+
   // Body scroll lock, initial focus, and restore focus to trigger on close
   useEffect(() => {
     if (!isOpen) return;
     setIsConfirmed(false);
+    setIsClosingPressed(false);
     previousActiveElementRef.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
@@ -69,6 +86,10 @@ export function QuickBookingModal({
     return () => {
       document.body.style.overflow = prevOverflow;
       window.clearTimeout(focusTimer);
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
+      }
       const triggerEl = previousActiveElementRef.current;
       previousActiveElementRef.current = null;
       if (triggerEl && triggerEl.isConnected) {
@@ -174,9 +195,12 @@ export function QuickBookingModal({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            data-custom-press="true"
+            onClick={handleCloseButtonClick}
             aria-label="Close appointment popup"
-            className="inline-flex items-center justify-center w-11 h-11 rounded-full border border-on-primary/35 text-on-primary-container hover:bg-on-primary/15 transition-colors cursor-pointer shrink-0"
+            className={`inline-flex items-center justify-center w-11 h-11 rounded-full border border-on-primary/35 text-on-primary-container shadow-[0_2px_6px_rgba(3,34,37,0.22),inset_0_1px_0_rgba(255,255,255,0.2)] hover:bg-on-primary/15 transition-colors cursor-pointer shrink-0 ${
+              isClosingPressed ? 'modal-close-btn-pressing' : ''
+            }`.trim()}
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>

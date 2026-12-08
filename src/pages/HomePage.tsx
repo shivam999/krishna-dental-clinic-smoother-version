@@ -9,6 +9,7 @@ import {
 import { ClinicImage } from '../components/ClinicImage';
 import { DoctorEmblem } from '../components/DoctorEmblem';
 import { HomeVisionPreview } from '../components/HomeVisionPreview';
+import { SocialLinks } from '../components/SocialLinks';
 import type { CreateServerBookingResponse } from '../utils/bookingsApi';
 
 const ClinicDirectionsMap = lazy(() =>
@@ -154,6 +155,8 @@ export function HomePage({ onNavigate, savedBookings, onSubmitBooking }: HomePag
             <span className="hidden sm:inline font-body text-body-sm text-on-primary-container">
               Open Mon–Sat: {CLINIC_INFO.hoursWeekday} · Sun: {CLINIC_INFO.hoursSunday}
             </span>
+
+            <SocialLinks variant="dark" />
           </div>
 
           {/* Center: Full-Height Seamless Hero Portrait with Moving Rim Light Tracing Coat to Head */}

@@ -166,6 +166,45 @@ export const CLINIC_INFO = {
     'https://maps.google.com/?q=Opposite+Sri+Venkateswara+Arya+Vysya+Kalyana+Mandapam+Chilakaluripet+522616',
 } as const;
 
+export interface SocialLink {
+  id: 'facebook' | 'instagram' | 'youtube';
+  label: string;
+  url: string;
+}
+
+export const SOCIAL_LINKS: SocialLink[] = [
+  {
+    id: 'facebook',
+    label: 'Facebook',
+    url: 'https://www.facebook.com/people/Krishna-Dental-Clinic/61592190778105/',
+  },
+  {
+    id: 'instagram',
+    label: 'Instagram',
+    url: 'https://www.instagram.com/krishnadentalclinic91/',
+  },
+  {
+    id: 'youtube',
+    label: 'YouTube',
+    url: 'https://www.youtube.com/@KrishnaDentalClinic-CPT',
+  },
+];
+
+export function isValidHttpsUrl(rawUrl: string): boolean {
+  const trimmed = rawUrl.trim();
+  if (!trimmed.startsWith('https://')) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' && parsed.hostname.length > 0;
+  } catch {
+    return false;
+  }
+}
+
+export function getValidSocialLinks(links: SocialLink[] = SOCIAL_LINKS): SocialLink[] {
+  return links.filter((link) => isValidHttpsUrl(link.url));
+}
+
 export const OTHER_VISIT_REASON = 'Others';
 
 export const VISIT_REASONS: string[] = [

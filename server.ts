@@ -344,8 +344,8 @@ function buildSecurityCspHeader(): string {
     `script-src ${scriptSrc}`,
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://maps.googleapis.com https://maps.gstatic.com",
     "font-src 'self' https://fonts.gstatic.com data:",
-    "img-src 'self' data: blob: https://maps.googleapis.com https://maps.gstatic.com https://*.googleapis.com https://*.gstatic.com",
-    "connect-src 'self' https://maps.googleapis.com https://maps.gstatic.com https://*.googleapis.com",
+    "img-src 'self' data: blob: https://maps.googleapis.com https://maps.gstatic.com https://*.googleapis.com https://*.gstatic.com https://*.ggpht.com",
+    "connect-src 'self' blob: https://maps.googleapis.com https://maps.gstatic.com https://*.googleapis.com https://*.gstatic.com",
     "frame-src 'self' https://www.google.com https://maps.google.com",
     "worker-src 'self' blob:",
   ].join('; ');
@@ -962,6 +962,22 @@ async function startServer() {
     if (!process.env.CLINIC_DESK_PASSCODE?.trim()) {
       console.warn(
         '[SECURITY WARNING] CLINIC_DESK_PASSCODE is not set in production. Clinic Desk login and /api/desk/setup remain locked until CLINIC_DESK_PASSCODE is configured.',
+      );
+    }
+
+    const configuredPublicUrl = process.env.PUBLIC_APP_URL?.trim();
+    let hasValidPublicUrl = false;
+    if (configuredPublicUrl) {
+      try {
+        const parsed = new URL(configuredPublicUrl);
+        hasValidPublicUrl = parsed.protocol === 'http:' || parsed.protocol === 'https:';
+      } catch {
+        hasValidPublicUrl = false;
+      }
+    }
+    if (!hasValidPublicUrl) {
+      console.warn(
+        '[SECURITY WARNING] PUBLIC_APP_URL is not set to a valid http(s) origin in production. Canonical URLs, sitemap.xml, robots.txt, social meta tags, and appointment slip links will fall back to the request Host header until PUBLIC_APP_URL is configured.',
       );
     }
   }

@@ -160,7 +160,11 @@ export function Header({ currentPage, onNavigate, savedCount }: HeaderProps) {
               onClick={() => handleNavClick('home')}
               className="group flex items-center gap-gutter-xs sm:gap-gutter-sm focus-visible:outline-2 focus-visible:outline-primary rounded cursor-pointer text-left min-w-0"
             >
-              <span className="inline-flex items-center justify-center w-11 h-11 sm:w-12 sm:h-12 rounded-full border-2 border-primary/35 bg-gradient-to-br from-surface-container-lowest via-surface-container-low to-surface-variant p-0.5 shrink-0 overflow-hidden shadow-[0_4px_10px_rgba(7,94,99,0.22),inset_0_2px_3px_rgba(255,255,255,0.95),inset_0_-3px_5px_rgba(7,94,99,0.16)] group-hover:-translate-y-0.5 transition-transform duration-150">
+              <span
+                className={`inline-flex items-center justify-center w-11 h-11 sm:w-12 sm:h-12 rounded-full border-2 border-primary/35 bg-gradient-to-br from-surface-container-lowest via-surface-container-low to-surface-variant p-0.5 shrink-0 overflow-hidden shadow-[0_4px_10px_rgba(7,94,99,0.22),inset_0_2px_3px_rgba(255,255,255,0.95),inset_0_-3px_5px_rgba(7,94,99,0.16)] transition-transform duration-150 ${
+                  currentPage === 'home' ? 'home-logo-heartbeat' : 'group-hover:-translate-y-0.5'
+                }`}
+              >
                 <DoctorEmblem variant="light" className="w-full h-full" />
               </span>
               <span className="font-headline text-[15px] leading-tight sm:text-title-lg text-primary truncate">
