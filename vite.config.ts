@@ -4,11 +4,33 @@ import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 
+function resolveBuildPublicUrl(): string {
+  const raw = process.env.PUBLIC_APP_URL?.trim();
+  if (!raw) return '';
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.origin;
+    }
+  } catch {
+    // Fall back to empty origin so server.ts can inject at request time
+  }
+  return '';
+}
+
 export default defineConfig(() => {
+  const buildPublicUrl = resolveBuildPublicUrl();
   return {
     plugins: [
       react(),
       tailwindcss(),
+      {
+        name: 'inject-public-app-url',
+        apply: 'build',
+        transformIndexHtml(html: string): string {
+          return buildPublicUrl ? html.replaceAll('__PUBLIC_APP_URL__', buildPublicUrl) : html;
+        },
+      },
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.

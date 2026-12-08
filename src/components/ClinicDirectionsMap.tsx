@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AdvancedMarker,
+  APIProvider,
   InfoWindow,
   Map as GoogleMap,
   Pin,
@@ -748,80 +749,82 @@ export function ClinicDirectionsMap({ compact = false }: ClinicDirectionsMapProp
   }
 
   return (
-    <div className="flex flex-col gap-gutter-md">
-      <DirectionsControls
-        origin={origin}
-        onSelectOrigin={setOrigin}
-        onClearOrigin={() => {
-          setOrigin(null);
-          setRouteSummary(null);
-          setRouteError(null);
-        }}
-        travelMode={travelMode}
-        onChangeTravelMode={setTravelMode}
-        routeSummary={routeSummary}
-        routeLoading={routeLoading}
-        routeError={routeError}
-        clinicPlace={clinicPlace}
-      />
+    <APIProvider apiKey={apiKey} language="en" region="IN">
+      <div className="flex flex-col gap-gutter-md">
+        <DirectionsControls
+          origin={origin}
+          onSelectOrigin={setOrigin}
+          onClearOrigin={() => {
+            setOrigin(null);
+            setRouteSummary(null);
+            setRouteError(null);
+          }}
+          travelMode={travelMode}
+          onChangeTravelMode={setTravelMode}
+          routeSummary={routeSummary}
+          routeLoading={routeLoading}
+          routeError={routeError}
+          clinicPlace={clinicPlace}
+        />
 
-      {clinicError && (
+        {clinicError && (
+          <div
+            role="alert"
+            className="bg-error-container border border-error rounded-lg px-gutter-md py-2 flex items-center gap-gutter-xs text-on-error-container font-body text-body-sm"
+          >
+            <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>{clinicError}</span>
+          </div>
+        )}
+
+        {/* Explicit sized container (CF2) so the map never collapses to 0x0 */}
         <div
-          role="alert"
-          className="bg-error-container border border-error rounded-lg px-gutter-md py-2 flex items-center gap-gutter-xs text-on-error-container font-body text-body-sm"
+          className={`w-full rounded-lg overflow-hidden border border-outline-variant bg-surface-container-low ${
+            compact ? 'h-[280px] sm:h-[340px] lg:h-[380px]' : 'h-[320px] sm:h-[420px] lg:h-[460px]'
+          }`}
         >
-          <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-          <span>{clinicError}</span>
-        </div>
-      )}
-
-      {/* Explicit sized container (CF2) so the map never collapses to 0x0 */}
-      <div
-        className={`w-full rounded-lg overflow-hidden border border-outline-variant bg-surface-container-low ${
-          compact ? 'h-[280px] sm:h-[340px] lg:h-[380px]' : 'h-[320px] sm:h-[420px] lg:h-[460px]'
-        }`}
-      >
-        <GoogleMap
-          mapId="DEMO_MAP_ID"
-          defaultCenter={{ lat: 20.5937, lng: 78.9629 }}
-          defaultZoom={5}
-          gestureHandling="cooperative"
-          mapTypeControl={false}
-          streetViewControl={false}
-          internalUsageAttributionIds={['gmp_mcp_codeassist_v1_aistudio']}
-        >
-          <ClinicLocationResolver
-            onResolved={(place) => {
-              setClinicPlace(place);
-              setClinicError(null);
-            }}
-            onError={setClinicError}
-          />
-
-          {clinicPlace && (
-            <ClinicMarkerWithInfoWindow
-              clinicPlace={clinicPlace}
-              infoOpen={infoOpen}
-              onToggleInfo={setInfoOpen}
+          <GoogleMap
+            mapId="DEMO_MAP_ID"
+            defaultCenter={{ lat: 20.5937, lng: 78.9629 }}
+            defaultZoom={5}
+            gestureHandling="cooperative"
+            mapTypeControl={false}
+            streetViewControl={false}
+            internalUsageAttributionIds={['gmp_mcp_codeassist_v1_aistudio']}
+          >
+            <ClinicLocationResolver
+              onResolved={(place) => {
+                setClinicPlace(place);
+                setClinicError(null);
+              }}
+              onError={setClinicError}
             />
-          )}
 
-          {origin && (
-            <AdvancedMarker position={origin.location} title={origin.label}>
-              <Pin background="#A400B7" borderColor="#580063" glyphColor="#FFFFFF" scale={1} />
-            </AdvancedMarker>
-          )}
+            {clinicPlace && (
+              <ClinicMarkerWithInfoWindow
+                clinicPlace={clinicPlace}
+                infoOpen={infoOpen}
+                onToggleInfo={setInfoOpen}
+              />
+            )}
 
-          <ClinicRouteLayer
-            origin={origin?.location ?? null}
-            destination={clinicPlace?.location ?? null}
-            travelMode={travelMode}
-            onRouteSummary={setRouteSummary}
-            onLoadingChange={setRouteLoading}
-            onError={setRouteError}
-          />
-        </GoogleMap>
+            {origin && (
+              <AdvancedMarker position={origin.location} title={origin.label}>
+                <Pin background="#A400B7" borderColor="#580063" glyphColor="#FFFFFF" scale={1} />
+              </AdvancedMarker>
+            )}
+
+            <ClinicRouteLayer
+              origin={origin?.location ?? null}
+              destination={clinicPlace?.location ?? null}
+              travelMode={travelMode}
+              onRouteSummary={setRouteSummary}
+              onLoadingChange={setRouteLoading}
+              onError={setRouteError}
+            />
+          </GoogleMap>
+        </div>
       </div>
-    </div>
+    </APIProvider>
   );
 }

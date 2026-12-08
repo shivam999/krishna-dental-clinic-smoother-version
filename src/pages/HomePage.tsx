@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { MapPin, Navigation, Phone } from 'lucide-react';
 import {
   CLINIC_IMAGES,
@@ -7,11 +7,16 @@ import {
   type PageRoute,
 } from '../data/clinic';
 import { ClinicImage } from '../components/ClinicImage';
-import { ClinicDirectionsMap } from '../components/ClinicDirectionsMap';
 import { DoctorEmblem } from '../components/DoctorEmblem';
 import { HomeVisionPreview } from '../components/HomeVisionPreview';
-import { QuickBookingModal } from '../components/QuickBookingModal';
 import type { CreateServerBookingResponse } from '../utils/bookingsApi';
+
+const ClinicDirectionsMap = lazy(() =>
+  import('../components/ClinicDirectionsMap').then((m) => ({ default: m.ClinicDirectionsMap })),
+);
+const QuickBookingModal = lazy(() =>
+  import('../components/QuickBookingModal').then((m) => ({ default: m.QuickBookingModal })),
+);
 
 interface HomePageProps {
   onNavigate?: (
@@ -418,16 +423,31 @@ export function HomePage({ onNavigate, savedBookings, onSubmitBooking }: HomePag
             </div>
           </div>
 
-          <ClinicDirectionsMap />
+          <Suspense
+            fallback={
+              <div
+                aria-label="Loading directions map"
+                className="w-full h-[320px] sm:h-[420px] lg:h-[460px] rounded-lg border border-outline-variant bg-surface-container-low flex items-center justify-center font-body text-body-sm text-on-surface-variant"
+              >
+                Loading clinic map…
+              </div>
+            }
+          >
+            <ClinicDirectionsMap />
+          </Suspense>
         </div>
       </section>
 
-      <QuickBookingModal
-        isOpen={quickBookOpen}
-        onClose={() => setQuickBookOpen(false)}
-        savedBookings={savedBookings}
-        onSubmitBooking={onSubmitBooking}
-      />
+      {quickBookOpen && (
+        <Suspense fallback={null}>
+          <QuickBookingModal
+            isOpen={quickBookOpen}
+            onClose={() => setQuickBookOpen(false)}
+            savedBookings={savedBookings}
+            onSubmitBooking={onSubmitBooking}
+          />
+        </Suspense>
+      )}
     </>
   );
 }

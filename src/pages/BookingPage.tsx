@@ -1,12 +1,15 @@
-import { useEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import { AlertCircle, Clock, MapPin, Phone, Trash2 } from 'lucide-react';
 import { CLINIC_IMAGES, CLINIC_INFO, type BookingRequest } from '../data/clinic';
 import type { CreateServerBookingResponse } from '../utils/bookingsApi';
 import { formatIsoToDisplay } from '../utils/bookingSchedule';
 import { AppointmentBookingForm } from '../components/AppointmentBookingForm';
-import { ClinicDirectionsMap } from '../components/ClinicDirectionsMap';
 import { ClinicImage } from '../components/ClinicImage';
 import { DoctorEmblem } from '../components/DoctorEmblem';
+
+const ClinicDirectionsMap = lazy(() =>
+  import('../components/ClinicDirectionsMap').then((m) => ({ default: m.ClinicDirectionsMap })),
+);
 
 interface BookingPageProps {
   initialReason?: string;
@@ -249,7 +252,18 @@ export function BookingPage({
             {CLINIC_INFO.clinicName}.
           </p>
         </div>
-        <ClinicDirectionsMap compact />
+        <Suspense
+          fallback={
+            <div
+              aria-label="Loading directions map"
+              className="w-full h-[280px] sm:h-[340px] lg:h-[380px] rounded-lg border border-outline-variant bg-surface-container-low flex items-center justify-center font-body text-body-sm text-on-surface-variant"
+            >
+              Loading clinic map…
+            </div>
+          }
+        >
+          <ClinicDirectionsMap compact />
+        </Suspense>
       </section>
     </>
   );

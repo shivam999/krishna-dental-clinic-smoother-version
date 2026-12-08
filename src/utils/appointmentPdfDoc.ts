@@ -1,4 +1,4 @@
-import { jsPDF } from 'jspdf';
+import type { jsPDF } from 'jspdf';
 
 export interface AppointmentSlipPayload {
   id: string;
@@ -40,12 +40,13 @@ export function getAppointmentPdfFilename(visitDate: string): string {
 
 const CLINIC_LOGO_ASPECT_RATIO = 773 / 1000;
 
-export function buildAppointmentPdfDoc(
+export async function buildAppointmentPdfDoc(
   booking: AppointmentSlipPayload,
   logoDataUrl?: string | null,
   cancelUrl?: string | null,
-): jsPDF {
-  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+): Promise<jsPDF> {
+  const { jsPDF: JsPDF } = await import('jspdf');
+  const doc = new JsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
   const margin = 18;
   const contentWidth = pageWidth - margin * 2;

@@ -119,13 +119,6 @@ export function Footer({ onNavigate }: FooterProps) {
           >
             Book an Appointment
           </button>
-          <button
-            type="button"
-            onClick={() => onNavigate('desk')}
-            className="py-1 font-body text-body-sm text-on-surface-variant hover:text-primary cursor-pointer"
-          >
-            Clinic Desk (Staff)
-          </button>
         </div>
       </div>
 

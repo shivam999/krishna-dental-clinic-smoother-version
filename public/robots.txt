@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /desk
+Disallow: /api/
+Disallow: /slip/
+
+Sitemap: /sitemap.xml

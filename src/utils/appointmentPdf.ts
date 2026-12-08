@@ -46,6 +46,6 @@ export async function downloadAppointmentPdf(
   cancelUrl?: string | null,
 ): Promise<void> {
   const logoDataUrl = await loadClinicLogoDataUrl();
-  const doc = buildAppointmentPdfDoc(booking, logoDataUrl, cancelUrl);
+  const doc = await buildAppointmentPdfDoc(booking, logoDataUrl, cancelUrl);
   doc.save(getAppointmentPdfFilename(booking.visitDate));
 }

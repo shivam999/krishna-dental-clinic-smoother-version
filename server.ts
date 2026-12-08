@@ -46,7 +46,9 @@ const __dirname = path.dirname(__filename);
 const IS_PRODUCTION = process.env.NODE_ENV === 'production';
 const PORT = Number(process.env.PORT) || 3000;
 
-function loadRequiredSecret(envName: 'DESK_SESSION_SECRET' | 'PDF_SIGNING_SECRET'): string {
+const missingProductionSecrets: string[] = [];
+
+function loadSigningSecret(envName: 'DESK_SESSION_SECRET' | 'PDF_SIGNING_SECRET'): string {
   const configured = process.env[envName]?.trim();
   if (configured) {
     if (IS_PRODUCTION && configured.length < 32) {
@@ -58,14 +60,14 @@ function loadRequiredSecret(envName: 'DESK_SESSION_SECRET' | 'PDF_SIGNING_SECRET
   }
 
   if (IS_PRODUCTION) {
-    return '';
+    missingProductionSecrets.push(envName);
   }
 
   return crypto.randomBytes(32).toString('hex');
 }
 
-const PDF_SIGNING_SECRET = loadRequiredSecret('PDF_SIGNING_SECRET');
-const DESK_SESSION_SECRET = loadRequiredSecret('DESK_SESSION_SECRET');
+const PDF_SIGNING_SECRET = loadSigningSecret('PDF_SIGNING_SECRET');
+const DESK_SESSION_SECRET = loadSigningSecret('DESK_SESSION_SECRET');
 const SLIP_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 const DESK_TOKEN_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000; // 10 minutes
@@ -298,12 +300,12 @@ const CLINIC_LOGO_DATA_URL: string | null = (() => {
   }
 })();
 
-function sendAppointmentSlipPdf(
+async function sendAppointmentSlipPdf(
   res: Response,
   booking: AppointmentSlipPayload,
   cancelUrl?: string | null,
-): void {
-  const doc = buildAppointmentPdfDoc(booking, CLINIC_LOGO_DATA_URL, cancelUrl);
+): Promise<void> {
+  const doc = await buildAppointmentPdfDoc(booking, CLINIC_LOGO_DATA_URL, cancelUrl);
   const pdfBuffer = Buffer.from(doc.output('arraybuffer'));
   const filename = getAppointmentPdfFilename(booking.visitDate);
 
@@ -311,6 +313,7 @@ function sendAppointmentSlipPdf(
   res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
   res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
   res.status(200).send(pdfBuffer);
 }
 
@@ -328,11 +331,15 @@ function buildSecurityCspHeader(): string {
     ? "'self' https://maps.googleapis.com https://maps.gstatic.com"
     : "'self' 'unsafe-inline' https://maps.googleapis.com https://maps.gstatic.com";
 
+  const frameAncestors = IS_PRODUCTION
+    ? "frame-ancestors 'none'"
+    : "frame-ancestors 'self' https://aistudio.google.com https://*.google.com https://*.usercontent.goog";
+
   return [
     "default-src 'self'",
     "base-uri 'self'",
     "object-src 'none'",
-    "frame-ancestors 'none'",
+    frameAncestors,
     "form-action 'self'",
     `script-src ${scriptSrc}`,
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://maps.googleapis.com https://maps.gstatic.com",
@@ -348,8 +355,8 @@ function applySecurityHeaders(_req: Request, res: Response, next: NextFunction):
   res.setHeader('Content-Security-Policy', buildSecurityCspHeader());
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('X-Frame-Options', 'DENY');
   if (IS_PRODUCTION) {
+    res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   }
   next();
@@ -946,14 +953,10 @@ function requireDeskAuth(req: Request, res: Response, next: NextFunction): void 
 
 async function startServer() {
   if (IS_PRODUCTION) {
-    const missingSecrets: string[] = [];
-    if (!DESK_SESSION_SECRET) missingSecrets.push('DESK_SESSION_SECRET');
-    if (!PDF_SIGNING_SECRET) missingSecrets.push('PDF_SIGNING_SECRET');
-    if (missingSecrets.length > 0) {
-      console.error(
-        `[FATAL] Missing required production environment variable(s): ${missingSecrets.join(', ')}. Refusing to start in production.`,
+    if (missingProductionSecrets.length > 0) {
+      console.warn(
+        `[SECURITY WARNING] Missing production environment variable(s): ${missingProductionSecrets.join(', ')}. Using ephemeral random secrets for this instance; set them in your hosting environment so tokens persist across restarts.`,
       );
-      process.exit(1);
     }
 
     if (!process.env.CLINIC_DESK_PASSCODE?.trim()) {
@@ -983,6 +986,51 @@ async function startServer() {
   app.disable('x-powered-by');
   app.use(applySecurityHeaders);
   app.use(express.json({ limit: '16kb' }));
+
+  app.use(['/desk', '/api/desk', '/slip'], (_req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    next();
+  });
+
+  app.get('/robots.txt', (req: Request, res: Response) => {
+    const baseUrl = resolvePublicBaseUrl(req);
+    res
+      .status(200)
+      .type('text/plain')
+      .send(
+        [
+          'User-agent: *',
+          'Allow: /',
+          'Disallow: /desk',
+          'Disallow: /api/',
+          'Disallow: /slip/',
+          '',
+          `Sitemap: ${baseUrl}/sitemap.xml`,
+          '',
+        ].join('\n'),
+      );
+  });
+
+  app.get('/sitemap.xml', (req: Request, res: Response) => {
+    const baseUrl = resolvePublicBaseUrl(req);
+    const escapedOrigin = escapeHtml(baseUrl);
+    res
+      .status(200)
+      .type('application/xml')
+      .send(
+        [
+          '<?xml version="1.0" encoding="UTF-8"?>',
+          '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+          '  <url>',
+          `    <loc>${escapedOrigin}/</loc>`,
+          '    <changefreq>weekly</changefreq>',
+          '    <priority>1.0</priority>',
+          '  </url>',
+          '</urlset>',
+          '',
+        ].join('\n'),
+      );
+  });
 
   // Public slot availability endpoint (NO patient PII returned)
   app.get('/api/appointments/availability', (req: Request, res: Response) => {
@@ -1342,7 +1390,7 @@ async function startServer() {
   });
 
   // Direct PDF slip download (includes clickable cancel link to the slip page)
-  app.get('/slip/:code/pdf', (req: Request, res: Response) => {
+  app.get('/slip/:code/pdf', async (req: Request, res: Response) => {
     const code = typeof req.params.code === 'string' ? req.params.code : '';
     const booking = resolveSlipCodeFromDb(code);
     if (!booking) {
@@ -1351,7 +1399,7 @@ async function startServer() {
     }
     const baseUrl = resolvePublicBaseUrl(req);
     const slipPageUrl = `${baseUrl}/slip/${encodeURIComponent(code)}`;
-    sendAppointmentSlipPdf(res, booking, slipPageUrl);
+    await sendAppointmentSlipPdf(res, booking, slipPageUrl);
   });
 
   // Patient self-cancel confirmation page (GET never mutates state)
@@ -1387,7 +1435,7 @@ async function startServer() {
     res.redirect(303, `/slip/${encodeURIComponent(code)}?cancelled=1`);
   });
 
-  app.get('/api/appointments/slip.pdf', (req: Request, res: Response) => {
+  app.get('/api/appointments/slip.pdf', async (req: Request, res: Response) => {
     const tokenParam = typeof req.query.token === 'string' ? req.query.token : '';
     const booking = verifySignedSlipToken(tokenParam);
 
@@ -1396,25 +1444,47 @@ async function startServer() {
       return;
     }
 
-    sendAppointmentSlipPdf(res, booking);
+    await sendAppointmentSlipPdf(res, booking);
   });
 
   app.use('/api', (_req: Request, res: Response) => {
     res.status(404).json({ error: 'API route not found.' });
   });
 
+  function renderHtmlWithSeo(rawHtml: string, req: Request): string {
+    const baseUrl = resolvePublicBaseUrl(req);
+    let html = rawHtml.replaceAll('__PUBLIC_APP_URL__', baseUrl);
+    if (req.path === '/desk' || req.path.startsWith('/desk/')) {
+      html = html.replace(
+        /<meta\s+name="robots"\s+content="[^"]*"\s*\/?>/i,
+        '<meta name="robots" content="noindex,nofollow" />',
+      );
+    }
+    return html;
+  }
+
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
-      appType: 'spa',
+      appType: 'custom',
     });
     app.use(vite.middlewares);
+    app.get('*', async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const template = fs.readFileSync(path.resolve(__dirname, 'index.html'), 'utf8');
+        const transformed = await vite.transformIndexHtml(req.originalUrl, template);
+        res.status(200).type('html').send(renderHtmlWithSeo(transformed, req));
+      } catch (err) {
+        next(err);
+      }
+    });
   } else {
     const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir));
-    app.get('*', (_req: Request, res: Response) => {
-      res.sendFile(path.join(distDir, 'index.html'));
+    const indexHtmlTemplate = fs.readFileSync(path.join(distDir, 'index.html'), 'utf8');
+    app.use(express.static(distDir, { index: false }));
+    app.get('*', (req: Request, res: Response) => {
+      res.status(200).type('html').send(renderHtmlWithSeo(indexHtmlTemplate, req));
     });
   }
 

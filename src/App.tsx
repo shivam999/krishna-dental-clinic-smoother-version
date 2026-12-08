@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
-import { APIProvider } from '@vis.gl/react-google-maps';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
 import {
@@ -9,20 +8,37 @@ import {
   type ShoutOutCategory,
   type ShoutOutItem,
 } from './data/clinic';
-import { AwardsPage } from './pages/AwardsPage';
-import { BookingPage } from './pages/BookingPage';
-import { ClinicDeskPage } from './pages/ClinicDeskPage';
 import { HomePage } from './pages/HomePage';
-import { ShoutOutPage } from './pages/ShoutOutPage';
-import { TreatmentsPage } from './pages/TreatmentsPage';
-import { VisionPage } from './pages/VisionPage';
 import { createServerBooking, type CreateServerBookingResponse } from './utils/bookingsApi';
+
+const AwardsPage = lazy(() =>
+  import('./pages/AwardsPage').then((m) => ({ default: m.AwardsPage })),
+);
+const BookingPage = lazy(() =>
+  import('./pages/BookingPage').then((m) => ({ default: m.BookingPage })),
+);
+const ClinicDeskPage = lazy(() =>
+  import('./pages/ClinicDeskPage').then((m) => ({ default: m.ClinicDeskPage })),
+);
+const ShoutOutPage = lazy(() =>
+  import('./pages/ShoutOutPage').then((m) => ({ default: m.ShoutOutPage })),
+);
+const TreatmentsPage = lazy(() =>
+  import('./pages/TreatmentsPage').then((m) => ({ default: m.TreatmentsPage })),
+);
+const VisionPage = lazy(() =>
+  import('./pages/VisionPage').then((m) => ({ default: m.VisionPage })),
+);
 
 const SHOUTOUTS_STORAGE_KEY = 'krishna_dental_shoutouts_v2';
 const APPRECIATED_STORAGE_KEY = 'krishna_dental_shoutout_likes_v2';
 const BOOKINGS_STORAGE_KEY = 'krishna_dental_bookings_v1';
 
 function readInitialRoute(): PageRoute {
+  const pathname = window.location.pathname.replace(/\/+$/, '');
+  if (pathname === '/desk') {
+    return 'desk';
+  }
   const hash = window.location.hash.replace('#', '');
   if (
     hash === 'treatments' ||
@@ -76,7 +92,6 @@ function readStoredBookings(): BookingRequest[] {
 }
 
 export default function App() {
-  const mapsApiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined;
   const [currentPage, setCurrentPage] = useState<PageRoute>(readInitialRoute);
   const [preselectedReason, setPreselectedReason] = useState<string | undefined>(undefined);
   const [bookingFormFocusTick, setBookingFormFocusTick] = useState(0);
@@ -117,6 +132,14 @@ export default function App() {
       desk: 'Clinic Desk Bookings — Krishna Dental Clinic',
     };
     document.title = titles[currentPage];
+
+    let robotsMeta = document.querySelector<HTMLMetaElement>('meta[name="robots"]');
+    if (!robotsMeta) {
+      robotsMeta = document.createElement('meta');
+      robotsMeta.name = 'robots';
+      document.head.appendChild(robotsMeta);
+    }
+    robotsMeta.content = currentPage === 'desk' ? 'noindex,nofollow' : 'index,follow';
   }, [currentPage]);
 
   const handleNavigate = (
@@ -133,10 +156,14 @@ export default function App() {
     }
 
     setCurrentPage(page);
-    const nextHash = page === 'home' ? '' : `#${page}`;
-    if (window.location.hash !== nextHash) {
-      internalNavigationRef.current = true;
-      window.location.hash = nextHash;
+    if (page !== 'desk' && window.location.pathname.replace(/\/+$/, '') === '/desk') {
+      window.history.replaceState(null, '', page === 'home' ? '/' : `/#${page}`);
+    } else {
+      const nextHash = page === 'home' ? '' : `#${page}`;
+      if (window.location.hash !== nextHash) {
+        internalNavigationRef.current = true;
+        window.location.hash = nextHash;
+      }
     }
     if (!(page === 'booking' && options?.scrollToForm)) {
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -260,41 +287,47 @@ export default function App() {
             onSubmitBooking={handleSubmitBooking}
           />
         )}
-        {currentPage === 'treatments' && <TreatmentsPage onNavigate={handleNavigate} />}
-        {currentPage === 'awards' && <AwardsPage onNavigate={handleNavigate} />}
-        {currentPage === 'vision' && <VisionPage onNavigate={handleNavigate} />}
-        {currentPage === 'shoutout' && (
-          <ShoutOutPage
-            shoutouts={shoutouts}
-            appreciatedIds={appreciatedIds}
-            onToggleAppreciate={handleToggleAppreciate}
-            onAddShoutOut={handleAddShoutOut}
-            onNavigate={handleNavigate}
-          />
+        {currentPage !== 'home' && (
+          <Suspense
+            fallback={
+              <div
+                role="status"
+                aria-live="polite"
+                className="max-w-6xl mx-auto px-gutter-md md:px-page-margin py-gutter-xl text-center font-body text-body-md text-on-surface-variant"
+              >
+                Loading page…
+              </div>
+            }
+          >
+            {currentPage === 'treatments' && <TreatmentsPage onNavigate={handleNavigate} />}
+            {currentPage === 'awards' && <AwardsPage onNavigate={handleNavigate} />}
+            {currentPage === 'vision' && <VisionPage onNavigate={handleNavigate} />}
+            {currentPage === 'shoutout' && (
+              <ShoutOutPage
+                shoutouts={shoutouts}
+                appreciatedIds={appreciatedIds}
+                onToggleAppreciate={handleToggleAppreciate}
+                onAddShoutOut={handleAddShoutOut}
+                onNavigate={handleNavigate}
+              />
+            )}
+            {currentPage === 'booking' && (
+              <BookingPage
+                initialReason={preselectedReason}
+                scrollToFormTrigger={bookingFormFocusTick}
+                savedBookings={savedBookings}
+                onSubmitBooking={handleSubmitBooking}
+                onCancelBooking={handleCancelBooking}
+              />
+            )}
+            {currentPage === 'desk' && <ClinicDeskPage />}
+          </Suspense>
         )}
-        {currentPage === 'booking' && (
-          <BookingPage
-            initialReason={preselectedReason}
-            scrollToFormTrigger={bookingFormFocusTick}
-            savedBookings={savedBookings}
-            onSubmitBooking={handleSubmitBooking}
-            onCancelBooking={handleCancelBooking}
-          />
-        )}
-        {currentPage === 'desk' && <ClinicDeskPage />}
       </main>
 
       <Footer onNavigate={handleNavigate} />
     </div>
   );
 
-  if (!mapsApiKey) {
-    return appShell;
-  }
-
-  return (
-    <APIProvider apiKey={mapsApiKey} language="en" region="IN">
-      {appShell}
-    </APIProvider>
-  );
+  return appShell;
 }
