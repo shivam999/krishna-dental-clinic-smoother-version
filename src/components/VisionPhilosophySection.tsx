@@ -50,6 +50,8 @@ export function VisionPhilosophySection({ showHeader = true }: VisionPhilosophyS
                 <ClinicImage
                   src={CLINIC_IMAGES.visionPoster}
                   alt="Trusted Care, Close to Home — Compassionate care for your health, featuring Dr. Saravan Kumar Vemula at Krishna Dental Clinic"
+                  width={896}
+                  height={1200}
                   fallbackLabel={CLINIC_INFO.doctorFull}
                   className="w-full h-auto block object-cover"
                 />

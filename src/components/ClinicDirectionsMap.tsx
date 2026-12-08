@@ -648,7 +648,7 @@ function DirectionsControls({
               type="button"
               onClick={handleReset}
               aria-label="Clear route"
-              className="inline-flex items-center justify-center w-9 h-9 rounded-full border border-outline-variant bg-surface-container-lowest text-on-surface-variant hover:border-primary hover:text-primary transition-colors cursor-pointer shrink-0"
+              className="inline-flex items-center justify-center w-11 h-11 rounded-full border border-outline-variant bg-surface-container-lowest text-on-surface-variant hover:border-primary hover:text-primary transition-colors cursor-pointer shrink-0"
             >
               <RotateCcw className="w-4 h-4" aria-hidden="true" />
             </button>

@@ -1,8 +1,0 @@
-{
-  "name": "Krishna Dental Clinic",
-  "description": "Krishna Dental Clinic website featuring Dr. Saravan Kumar Vemula's dental treatments, specialist services, awards, professional certifications and appointment booking.",
-  "requestFramePermissions": [],
-  "majorCapabilities": [
-    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
-  ]
-}

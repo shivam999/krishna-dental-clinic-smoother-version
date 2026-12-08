@@ -58,7 +58,7 @@ export function HomeVisionPreview({ onReadFullVision }: HomeVisionPreviewProps) 
           {VISION_PILLARS.map((pillar) => (
             <article
               key={pillar.title}
-              className="vision-reveal bg-surface-container-lowest border border-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/45 motion-reduce:transition-none motion-reduce:hover:transform-none"
+              className="vision-reveal bg-surface-container-lowest border border-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-sm transition-[transform,border-color] duration-200 hover:-translate-y-0.5 hover:border-primary/45 motion-reduce:transition-none motion-reduce:hover:transform-none"
             >
               <span className="font-mono text-label-md text-primary tabular-nums">
                 {pillar.index}

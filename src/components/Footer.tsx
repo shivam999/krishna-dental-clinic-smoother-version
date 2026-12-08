@@ -31,10 +31,10 @@ export function Footer({ onNavigate }: FooterProps) {
                 <span className="font-headline text-[13px] leading-snug font-bold text-on-surface">
                   Dr. Saravan Kumar Vemula, B.D.S.
                 </span>
-                <span className="font-body text-[11px] leading-snug text-on-surface-variant">
+                <span className="font-body text-xs leading-snug text-on-surface-variant">
                   Lead General Dentist and Bio Clear Specialist
                 </span>
-                <span className="font-mono text-[11px] font-medium text-primary tabular-nums pt-0.5">
+                <span className="font-mono text-xs font-medium text-primary tabular-nums pt-0.5">
                   {CLINIC_INFO.locationShort} · {CLINIC_INFO.phoneDisplay} / {CLINIC_INFO.alternatePhoneDisplay}
                 </span>
               </div>
@@ -118,6 +118,13 @@ export function Footer({ onNavigate }: FooterProps) {
             className="py-1 font-body text-body-sm text-on-surface-variant hover:text-primary cursor-pointer"
           >
             Book an Appointment
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('desk')}
+            className="py-1 font-body text-body-sm text-on-surface-variant hover:text-primary cursor-pointer"
+          >
+            Clinic Desk (Staff)
           </button>
         </div>
       </div>

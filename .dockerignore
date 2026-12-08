@@ -1,0 +1,11 @@
+.aistudio/
+.git/
+.firebase/
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+data/
+*.log
+.DS_Store

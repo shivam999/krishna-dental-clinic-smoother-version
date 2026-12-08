@@ -11,10 +11,12 @@ import {
 } from './data/clinic';
 import { AwardsPage } from './pages/AwardsPage';
 import { BookingPage } from './pages/BookingPage';
+import { ClinicDeskPage } from './pages/ClinicDeskPage';
 import { HomePage } from './pages/HomePage';
 import { ShoutOutPage } from './pages/ShoutOutPage';
 import { TreatmentsPage } from './pages/TreatmentsPage';
 import { VisionPage } from './pages/VisionPage';
+import { createServerBooking, type CreateServerBookingResponse } from './utils/bookingsApi';
 
 const SHOUTOUTS_STORAGE_KEY = 'krishna_dental_shoutouts_v2';
 const APPRECIATED_STORAGE_KEY = 'krishna_dental_shoutout_likes_v2';
@@ -28,6 +30,7 @@ function readInitialRoute(): PageRoute {
     hash === 'vision' ||
     hash === 'shoutout' ||
     hash === 'booking' ||
+    hash === 'desk' ||
     hash === 'home'
   ) {
     return hash;
@@ -111,6 +114,7 @@ export default function App() {
       vision: 'Vision & Clinical Philosophy — Krishna Dental Clinic',
       shoutout: 'Patient ShoutOuts — Krishna Dental Clinic',
       booking: 'Book an Appointment — Krishna Dental Clinic',
+      desk: 'Clinic Desk Bookings — Krishna Dental Clinic',
     };
     document.title = titles[currentPage];
   }, [currentPage]);
@@ -139,22 +143,22 @@ export default function App() {
     }
   };
 
-  const handleSubmitBooking = (
+  const handleSubmitBooking = async (
     input: Omit<BookingRequest, 'id' | 'createdAt'>,
-  ): BookingRequest => {
-    const created: BookingRequest = {
-      ...input,
-      id: `kdc-${Date.now()}`,
-      createdAt: new Date().toISOString(),
-    };
-    const next = [created, ...savedBookings];
+  ): Promise<CreateServerBookingResponse> => {
+    const result = await createServerBooking(input);
+    if (!result.ok) {
+      return result;
+    }
+
+    const next = [result.booking, ...savedBookings.filter((b) => b.id !== result.booking.id)];
     setSavedBookings(next);
     try {
       window.localStorage.setItem(BOOKINGS_STORAGE_KEY, JSON.stringify(next));
     } catch {
       // Ignore storage quota issues
     }
-    return created;
+    return result;
   };
 
   const handleCancelBooking = (id: string) => {
@@ -277,6 +281,7 @@ export default function App() {
             onCancelBooking={handleCancelBooking}
           />
         )}
+        {currentPage === 'desk' && <ClinicDeskPage />}
       </main>
 
       <Footer onNavigate={handleNavigate} />

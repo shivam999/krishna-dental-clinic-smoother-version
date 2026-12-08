@@ -4,11 +4,24 @@ import { Stethoscope } from 'lucide-react';
 interface ClinicImageProps {
   src: string;
   alt: string;
+  width?: number;
+  height?: number;
   className?: string;
   fallbackLabel?: string;
+  loading?: 'lazy' | 'eager';
+  fetchPriority?: 'high' | 'low' | 'auto';
 }
 
-export function ClinicImage({ src, alt, className = '', fallbackLabel }: ClinicImageProps) {
+export function ClinicImage({
+  src,
+  alt,
+  width,
+  height,
+  className = '',
+  fallbackLabel,
+  loading = 'lazy',
+  fetchPriority,
+}: ClinicImageProps) {
   const [hasError, setHasError] = useState(false);
 
   if (hasError) {
@@ -30,6 +43,11 @@ export function ClinicImage({ src, alt, className = '', fallbackLabel }: ClinicI
     <img
       src={src}
       alt={alt}
+      width={width}
+      height={height}
+      loading={loading}
+      decoding="async"
+      fetchPriority={fetchPriority}
       referrerPolicy="no-referrer"
       onError={() => setHasError(true)}
       className={className}

@@ -11,6 +11,7 @@ import { ClinicDirectionsMap } from '../components/ClinicDirectionsMap';
 import { DoctorEmblem } from '../components/DoctorEmblem';
 import { HomeVisionPreview } from '../components/HomeVisionPreview';
 import { QuickBookingModal } from '../components/QuickBookingModal';
+import type { CreateServerBookingResponse } from '../utils/bookingsApi';
 
 interface HomePageProps {
   onNavigate?: (
@@ -18,7 +19,9 @@ interface HomePageProps {
     options?: { reason?: string; scrollToForm?: boolean },
   ) => void;
   savedBookings: BookingRequest[];
-  onSubmitBooking: (booking: Omit<BookingRequest, 'id' | 'createdAt'>) => BookingRequest;
+  onSubmitBooking: (
+    booking: Omit<BookingRequest, 'id' | 'createdAt'>,
+  ) => Promise<CreateServerBookingResponse>;
 }
 
 const DOCTOR_SILHOUETTE_PATH =
@@ -154,6 +157,10 @@ export function HomePage({ onNavigate, savedBookings, onSubmitBooking }: HomePag
               <ClinicImage
                 src={CLINIC_IMAGES.doctorHeroTeal}
                 alt={`${CLINIC_INFO.doctorFull} at ${CLINIC_INFO.clinicName}`}
+                width={747}
+                height={1000}
+                loading="eager"
+                fetchPriority="high"
                 fallbackLabel={CLINIC_INFO.doctorFull}
                 className="w-full h-[360px] sm:h-[420px] lg:h-[450px] xl:h-[480px] object-cover object-top block [-webkit-mask-image:linear-gradient(to_bottom,transparent_0%,black_3%,black_100%)] [mask-image:linear-gradient(to_bottom,transparent_0%,black_3%,black_100%)]"
               />
@@ -310,7 +317,7 @@ export function HomePage({ onNavigate, savedBookings, onSubmitBooking }: HomePag
               </p>
 
               <div className="grid grid-cols-2 gap-gutter-sm pt-gutter-sm border-t border-on-primary/25">
-                <div className="relative bg-primary-container/60 border border-on-primary/15 rounded-md p-gutter-sm flex flex-col gap-0.5 transition-all duration-200 ease-out hover:-translate-y-1.5 hover:scale-[1.04] hover:bg-primary-container/95 hover:border-on-primary/50 hover:shadow-xl hover:z-10 motion-reduce:transition-none motion-reduce:hover:transform-none">
+                <div className="relative bg-primary-container/60 border border-on-primary/15 rounded-md p-gutter-sm flex flex-col gap-0.5 transition-[transform,background-color,border-color,box-shadow] duration-200 ease-out hover:-translate-y-1.5 hover:scale-[1.04] hover:bg-primary-container/95 hover:border-on-primary/50 hover:shadow-xl hover:z-10 motion-reduce:transition-none motion-reduce:hover:transform-none">
                   <span className="font-display text-headline-md text-on-primary tabular-nums">
                     10+
                   </span>
@@ -318,7 +325,7 @@ export function HomePage({ onNavigate, savedBookings, onSubmitBooking }: HomePag
                     Years of experience
                   </span>
                 </div>
-                <div className="relative bg-primary-container/60 border border-on-primary/15 rounded-md p-gutter-sm flex flex-col gap-0.5 transition-all duration-200 ease-out hover:-translate-y-1.5 hover:scale-[1.04] hover:bg-primary-container/95 hover:border-on-primary/50 hover:shadow-xl hover:z-10 motion-reduce:transition-none motion-reduce:hover:transform-none">
+                <div className="relative bg-primary-container/60 border border-on-primary/15 rounded-md p-gutter-sm flex flex-col gap-0.5 transition-[transform,background-color,border-color,box-shadow] duration-200 ease-out hover:-translate-y-1.5 hover:scale-[1.04] hover:bg-primary-container/95 hover:border-on-primary/50 hover:shadow-xl hover:z-10 motion-reduce:transition-none motion-reduce:hover:transform-none">
                   <span className="font-display text-headline-md text-on-primary tabular-nums">
                     22,000
                   </span>

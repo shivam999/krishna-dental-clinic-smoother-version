@@ -49,6 +49,9 @@ export function TreatmentsPage({ onNavigate }: { onNavigate: (page: PageRoute, o
           <ClinicImage
             src={CLINIC_IMAGES.doctorSculptingLab}
             alt={`${CLINIC_INFO.doctorFull} sculpting a dental model in the laboratory at ${CLINIC_INFO.clinicName}`}
+            width={1100}
+            height={821}
+            loading="eager"
             fallbackLabel={CLINIC_INFO.doctorFull}
             className="w-full rounded-xl border border-on-primary/30 object-cover aspect-[4/3]"
           />

@@ -18,7 +18,7 @@ export function VisionPage({ onNavigate }: VisionPageProps) {
           <div className="lg:col-span-6 flex flex-col gap-gutter-lg vision-reveal">
             <div className="flex flex-col gap-gutter-xs">
               <span className="inline-flex items-center gap-gutter-sm font-label text-label-md text-secondary-container tracking-wider uppercase">
-                <span className="inline-flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-full border-2 border-on-primary/40 bg-gradient-to-br from-white via-[#F1F8F6] to-[#C8E3DE] p-0.5 shrink-0 overflow-hidden shadow-[0_4px_10px_rgba(3,34,37,0.28),inset_0_2px_3px_rgba(255,255,255,0.95),inset_0_-3px_5px_rgba(7,94,99,0.16)]">
+                <span className="inline-flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-full border-2 border-on-primary/40 bg-gradient-to-br from-surface-container-lowest via-surface-container-low to-surface-variant p-0.5 shrink-0 overflow-hidden shadow-[0_4px_10px_rgba(3,34,37,0.28),inset_0_2px_3px_rgba(255,255,255,0.95),inset_0_-3px_5px_rgba(7,94,99,0.16)]">
                   <DoctorEmblem variant="light" className="w-full h-full" />
                 </span>
                 <span>

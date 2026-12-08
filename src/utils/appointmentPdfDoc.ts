@@ -38,34 +38,61 @@ export function getAppointmentPdfFilename(visitDate: string): string {
   return `Krishna-Dental-Appointment-${safeDate}.pdf`;
 }
 
-export function buildAppointmentPdfDoc(booking: AppointmentSlipPayload): jsPDF {
+const CLINIC_LOGO_ASPECT_RATIO = 773 / 1000;
+
+export function buildAppointmentPdfDoc(
+  booking: AppointmentSlipPayload,
+  logoDataUrl?: string | null,
+  cancelUrl?: string | null,
+): jsPDF {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
   const margin = 18;
   const contentWidth = pageWidth - margin * 2;
 
   // Branded Teal Header Banner
+  const headerHeight = 44;
   doc.setFillColor(7, 94, 99);
-  doc.rect(0, 0, pageWidth, 42, 'F');
+  doc.rect(0, 0, pageWidth, headerHeight, 'F');
+
+  let headerTextX = margin;
+  if (logoDataUrl) {
+    const badgeSize = 26;
+    const badgeX = margin;
+    const badgeY = (headerHeight - badgeSize) / 2;
+
+    doc.setFillColor(255, 255, 255);
+    doc.setDrawColor(200, 224, 220);
+    doc.setLineWidth(0.35);
+    doc.roundedRect(badgeX, badgeY, badgeSize, badgeSize, 4, 4, 'FD');
+
+    const imgHeight = 22;
+    const imgWidth = imgHeight * CLINIC_LOGO_ASPECT_RATIO;
+    const imgX = badgeX + (badgeSize - imgWidth) / 2;
+    const imgY = badgeY + (badgeSize - imgHeight) / 2;
+    doc.addImage(logoDataUrl, 'JPEG', imgX, imgY, imgWidth, imgHeight);
+
+    headerTextX = badgeX + badgeSize + 6;
+  }
 
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(20);
-  doc.text(CLINIC_PDF_META.clinicName.toUpperCase(), margin, 18);
+  doc.setFontSize(19);
+  doc.text(CLINIC_PDF_META.clinicName.toUpperCase(), headerTextX, 18.5);
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(10);
-  doc.text(`${CLINIC_PDF_META.doctorFull}  |  ${CLINIC_PDF_META.doctorRole}`, margin, 26);
-
   doc.setFontSize(9.5);
+  doc.text(`${CLINIC_PDF_META.doctorFull}  |  ${CLINIC_PDF_META.doctorRole}`, headerTextX, 26.5);
+
+  doc.setFontSize(9);
   doc.text(
     `${CLINIC_PDF_META.locationRegion}  |  Phone: ${CLINIC_PDF_META.phoneDisplay} / ${CLINIC_PDF_META.alternatePhoneDisplay}`,
-    margin,
+    headerTextX,
     34,
   );
 
   // Title & Reference Row
-  let y = 56;
+  let y = 58;
   doc.setTextColor(27, 27, 34);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(15);
@@ -176,6 +203,20 @@ export function buildAppointmentPdfDoc(booking: AppointmentSlipPayload): jsPDF {
     'Please arrive 10 minutes before your scheduled slot. No advance payment is required - pay at the clinic after your consultation. Our desk will confirm your appointment via WhatsApp or call.';
   const noteLines = doc.splitTextToSize(footerNote, contentWidth) as string[];
   doc.text(noteLines, margin, y);
+
+  if (cancelUrl && /^https?:\/\//i.test(cancelUrl)) {
+    y += noteLines.length * 5 + 5;
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
+    doc.setTextColor(7, 94, 99);
+    doc.textWithLink('Need to cancel and free this slot? Open your appointment slip page', margin, y, {
+      url: cancelUrl,
+    });
+    doc.setFontSize(8);
+    doc.setTextColor(90, 90, 102);
+    const urlLines = doc.splitTextToSize(cancelUrl, contentWidth) as string[];
+    doc.text(urlLines, margin, y + 4.5);
+  }
 
   return doc;
 }

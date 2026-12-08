@@ -1,8 +1,0 @@
-{
-  "name": "Krishna Dental Clinic",
-  "description": "Dental clinic website for Krishna Dental Clinic in Chilakaluripet, Palnadu, featuring transparent treatment fees and online appointment booking with Dr. Sarvan Kumar Vemula, BDS.",
-  "requestFramePermissions": [],
-  "majorCapabilities": [
-    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
-  ]
-}

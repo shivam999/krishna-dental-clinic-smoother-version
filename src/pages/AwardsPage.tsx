@@ -93,6 +93,9 @@ export function AwardsPage({ onNavigate }: AwardsPageProps) {
             <ClinicImage
               src={CLINIC_IMAGES.doctorTreatingPatient}
               alt={`${CLINIC_INFO.doctorFull} treating a patient at ${CLINIC_INFO.clinicName}`}
+              width={821}
+              height={1100}
+              loading="eager"
               fallbackLabel={CLINIC_INFO.doctorFull}
               className="w-44 lg:w-full max-w-xs rounded-lg border border-on-primary/30 object-cover aspect-[3/4]"
             />
@@ -175,8 +178,11 @@ export function AwardsPage({ onNavigate }: AwardsPageProps) {
                 <img
                   src={award.image}
                   alt={`${award.title} certificate`}
+                  width={award.imageWidth}
+                  height={award.imageHeight}
                   className="w-full aspect-[4/3] object-contain bg-surface"
                   loading="lazy"
+                  decoding="async"
                 />
               </button>
               <div className="flex flex-col gap-gutter-xs sm:gap-gutter-sm">
@@ -281,7 +287,7 @@ export function AwardsPage({ onNavigate }: AwardsPageProps) {
                 type="button"
                 onClick={() => setSelectedAward(null)}
                 aria-label="Close certificate details"
-                className="inline-flex items-center justify-center w-9 h-9 rounded-full border border-outline-variant text-on-surface-variant hover:border-primary hover:text-primary transition-colors cursor-pointer shrink-0"
+                className="inline-flex items-center justify-center w-11 h-11 rounded-full border border-outline-variant text-on-surface-variant hover:border-primary hover:text-primary transition-colors cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -290,6 +296,9 @@ export function AwardsPage({ onNavigate }: AwardsPageProps) {
             <img
               src={selectedAward.image}
               alt={`${selectedAward.title} certificate`}
+              width={selectedAward.imageWidth}
+              height={selectedAward.imageHeight}
+              decoding="async"
               className="w-full max-h-64 object-contain rounded-lg border border-outline-variant bg-surface"
             />
             <div className="flex flex-col gap-gutter-xs">

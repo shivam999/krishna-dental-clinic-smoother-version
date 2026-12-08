@@ -160,6 +160,9 @@ export function ShoutOutPage({
               <ClinicImage
                 src={CLINIC_IMAGES.doctorCompassionPatients}
                 alt={`${CLINIC_INFO.doctorFull} talking happily with laughing patients at ${CLINIC_INFO.clinicName}`}
+                width={821}
+                height={1100}
+                loading="eager"
                 fallbackLabel={CLINIC_INFO.doctorFull}
                 className="w-full rounded-lg border border-on-primary/30 object-cover aspect-[3/4]"
               />

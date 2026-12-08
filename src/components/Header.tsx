@@ -140,14 +140,14 @@ export function Header({ currentPage, onNavigate, savedCount }: HeaderProps) {
         className="sticky top-0 z-30 bg-surface-container-lowest border-b border-outline-variant"
       >
         <div className="max-w-6xl mx-auto pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] md:px-page-margin py-gutter-sm flex items-center justify-between gap-gutter-xs sm:gap-gutter-sm md:gap-gutter-md">
-          <div className="flex items-center gap-gutter-xs sm:gap-gutter-sm min-w-0">
+          <div className="flex items-center gap-gutter-sm min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen((prev) => !prev)}
               aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
               aria-expanded={mobileMenuOpen}
               aria-controls="mobile-navigation"
-              className="md:hidden inline-flex items-center justify-center w-10 h-10 rounded-full border border-outline-variant bg-surface-container-lowest text-on-surface hover:border-primary transition-colors duration-state-change shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-primary"
+              className="md:hidden inline-flex items-center justify-center w-11 h-11 rounded-full border border-outline-variant bg-surface-container-lowest text-on-surface hover:border-primary transition-colors duration-state-change shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-primary"
             >
               {mobileMenuOpen ? (
                 <X className="w-4 h-4" aria-hidden="true" />
@@ -160,7 +160,7 @@ export function Header({ currentPage, onNavigate, savedCount }: HeaderProps) {
               onClick={() => handleNavClick('home')}
               className="group flex items-center gap-gutter-xs sm:gap-gutter-sm focus-visible:outline-2 focus-visible:outline-primary rounded cursor-pointer text-left min-w-0"
             >
-              <span className="inline-flex items-center justify-center w-11 h-11 sm:w-12 sm:h-12 rounded-full border-2 border-primary/35 bg-gradient-to-br from-white via-[#F1F8F6] to-[#C8E3DE] p-0.5 shrink-0 overflow-hidden shadow-[0_4px_10px_rgba(7,94,99,0.22),inset_0_2px_3px_rgba(255,255,255,0.95),inset_0_-3px_5px_rgba(7,94,99,0.16)] group-hover:-translate-y-0.5 transition-transform duration-150">
+              <span className="inline-flex items-center justify-center w-11 h-11 sm:w-12 sm:h-12 rounded-full border-2 border-primary/35 bg-gradient-to-br from-surface-container-lowest via-surface-container-low to-surface-variant p-0.5 shrink-0 overflow-hidden shadow-[0_4px_10px_rgba(7,94,99,0.22),inset_0_2px_3px_rgba(255,255,255,0.95),inset_0_-3px_5px_rgba(7,94,99,0.16)] group-hover:-translate-y-0.5 transition-transform duration-150">
                 <DoctorEmblem variant="light" className="w-full h-full" />
               </span>
               <span className="font-headline text-[15px] leading-tight sm:text-title-lg text-primary truncate">
@@ -181,7 +181,7 @@ export function Header({ currentPage, onNavigate, savedCount }: HeaderProps) {
                 aria-haspopup="listbox"
                 aria-expanded={quickReasonOpen}
                 onClick={() => setQuickReasonOpen((prev) => !prev)}
-                className="inline-flex items-center justify-between gap-1.5 border-0 bg-transparent py-1 pr-1 max-w-[180px] xl:max-w-[215px] font-body text-body-sm text-on-surface focus:outline-none cursor-pointer"
+                className="inline-flex items-center justify-between gap-1.5 rounded-full border-0 bg-transparent py-2 pr-1 max-w-[180px] xl:max-w-[215px] font-body text-body-sm text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary cursor-pointer"
               >
                 <span className={`truncate ${quickReason ? 'text-on-surface' : 'text-on-surface-variant'}`}>
                   {quickReason || 'Reason for visit'}
@@ -286,12 +286,12 @@ export function Header({ currentPage, onNavigate, savedCount }: HeaderProps) {
             </button>
           </form>
 
-          <div className="flex items-center gap-gutter-xs sm:gap-gutter-sm">
+          <div className="flex items-center gap-gutter-sm">
             {/* Mobile compact phone icon */}
             <a
               href={CLINIC_INFO.phoneHref}
               aria-label={`Call ${CLINIC_INFO.phoneDisplay}`}
-              className="sm:hidden inline-flex items-center justify-center w-10 h-10 rounded-full border border-outline-variant bg-surface-container-lowest text-primary hover:border-primary transition-colors duration-state-change shrink-0"
+              className="sm:hidden inline-flex items-center justify-center w-11 h-11 rounded-full border border-outline-variant bg-surface-container-lowest text-primary hover:border-primary transition-colors duration-state-change shrink-0"
             >
               <Phone className="w-4 h-4" aria-hidden="true" />
             </a>
@@ -299,7 +299,7 @@ export function Header({ currentPage, onNavigate, savedCount }: HeaderProps) {
             {/* Desktop phone pill */}
             <a
               href={CLINIC_INFO.phoneHref}
-              className="hidden sm:inline-flex items-center gap-gutter-xs rounded-full border border-outline-variant bg-surface-container-lowest px-gutter-md py-2 font-mono text-body-sm text-on-surface hover:border-primary tabular-nums transition-colors duration-state-change whitespace-nowrap shrink-0"
+              className="hidden sm:inline-flex items-center gap-gutter-xs rounded-full border border-outline-variant bg-surface-container-lowest px-gutter-md py-2.5 font-mono text-body-sm text-on-surface hover:border-primary tabular-nums transition-colors duration-state-change whitespace-nowrap shrink-0"
             >
               <Phone className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
               <span>{CLINIC_INFO.phoneDisplay}</span>
@@ -310,11 +310,11 @@ export function Header({ currentPage, onNavigate, savedCount }: HeaderProps) {
               type="button"
               onClick={() => handleNavClick('booking')}
               aria-label="Book appointment"
-              className="sm:hidden relative inline-flex items-center justify-center w-10 h-10 rounded-full bg-primary text-on-primary hover:bg-primary-container transition-colors duration-state-change shrink-0 cursor-pointer"
+              className="sm:hidden relative inline-flex items-center justify-center w-11 h-11 rounded-full bg-primary text-on-primary hover:bg-primary-container transition-colors duration-state-change shrink-0 cursor-pointer"
             >
               <Calendar className="w-4 h-4" aria-hidden="true" />
               {savedCount > 0 && (
-                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-secondary text-on-secondary text-[10px] font-mono flex items-center justify-center tabular-nums">
+                <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-secondary text-on-secondary text-label-md font-mono flex items-center justify-center tabular-nums">
                   {savedCount}
                 </span>
               )}
@@ -325,11 +325,11 @@ export function Header({ currentPage, onNavigate, savedCount }: HeaderProps) {
               type="button"
               onClick={() => handleNavClick('booking')}
               aria-label="Book appointment"
-              className="hidden sm:inline-flex relative items-center justify-center w-10 h-10 rounded-full border border-outline-variant bg-surface-container-lowest text-on-surface hover:border-primary transition-colors duration-state-change shrink-0 cursor-pointer"
+              className="hidden sm:inline-flex relative items-center justify-center w-11 h-11 rounded-full border border-outline-variant bg-surface-container-lowest text-on-surface hover:border-primary transition-colors duration-state-change shrink-0 cursor-pointer"
             >
               <User className="w-4 h-4" aria-hidden="true" />
               {savedCount > 0 && (
-                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-primary text-on-primary text-[10px] font-mono flex items-center justify-center tabular-nums">
+                <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-primary text-on-primary text-label-md font-mono flex items-center justify-center tabular-nums">
                   {savedCount}
                 </span>
               )}
